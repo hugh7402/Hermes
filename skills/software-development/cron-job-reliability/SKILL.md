@@ -51,6 +51,64 @@ for row in c.execute("SELECT job_id,failure_type,state,substr(error,1,160) FROM 
 - 🚨 **读 `jobs.json` 只挑字段打印**。里面可能塞着上一次失败的完整 stderr（几 MB），
   `json.dumps` 整份下去会把终端输出炸成几百万字符，把真正要看的信息埋掉。
 
+## 二、投递失败单独一类：`failure_type=delivery`
+
+**症状：任务 `status=completed`，但用户说「没收到」。** 脚本没错，是消息没出去。
+区分依据看 `executions.delivery_outcome`（`delivered` / `failed` / `suppressed`），
+不是看 `status`。`suppressed` = 空输出、本来就不该投，不算失败。
+
+统计真实失败率（别看日志行数，一次失败会打 3 行）：
+
+```sql
+SELECT job_id, delivery_outcome, COUNT(*) FROM executions
+WHERE started_at >= date('now','-14 day') GROUP BY job_id, delivery_outcome;
+```
+
+### 微信 iLink：会话窗口硬限制
+
+报错 `iLink sendmessage session not ready: ret=-2 … prepare failed — the user must send the bot a message first`。
+`adapter.py` 会先去掉 `context_token` 重试一次，仍失败就 fail-fast。
+**iLink 不允许在会话窗口外主动推送，必须用户先发消息。** `weixin.extra` 里的
+`send_chunk_retries` 只治分片网络抖动，治不了这个。改配置无解。
+
+实测约 **30% 的需投递运行会失败**，且集中在几个固定钟点——正是用户不说话的时段。
+
+**唯一可行的解法是「失败后等下一个会话窗口补发」**。现成实现：
+`/opt/data/scripts/redeliver_failed.py`（**不在本 skill 目录下**，配套说明 `/opt/data/scripts/README-redeliver.md`），
+已注册为 cron 任务 `失败投递补发`（`*/30 8-23 * * *`，`no_agent=true`）。
+核心是**两相确认**：打印时记 `inflight`；下一轮读自己最新一条**已结算**的 `delivery_outcome`，
+`delivered` 才转 `sent`，`failed` 就重打。既不重复轰炸也不丢。
+无待补发内容时 stdout 必须为空，否则每半小时骚扰一次用户。
+
+调参入口在脚本头部：`LOOKBACK_HOURS`（补发窗口，默认 12h）、`MAX_PER_RUN`、`MAX_CHARS`（单条正文上限，
+微信单条约 2000 字符）、`SKIP_JOBS`（空输出类任务不需要补发）。
+补发窗口有限：用户整天不说话、隔天再打开，过期条目只会留在 `output/` 里不补——
+交付时要把这个边界说清楚，别让用户以为「再也不会漏」。
+
+### 写这类补发脚本必踩的三个坑
+
+1. **`jobs.json` 主键是 `id`，不是 `job_id`**。写错会让任务名全变成十六进制哈希。
+   兼容写法 `j.get('id') or j.get('job_id')`。
+2. **`output/<job_id>/` 的文件名是「结束时间」，不是 `started_at`**。
+   见过 12:05:51 开始、文件却叫 `…_12-06-16.md`（差 25 秒），按开始时间 glob 必然漏。
+   改成「在目录里找时间最接近的一份，容差 ±15 分钟」。
+3. **读自己的上一条 execution 必须排除本轮自己**。cron 在脚本启动前就写好了本轮行
+   （`delivery_outcome` 还是 NULL），不加 `AND delivery_outcome IS NOT NULL`
+   会永远返回 None → 每轮重复打印同一份内容。
+
+另外：**agent 类任务（非 `no_agent`）的 output 文件是完整会话记录**，混着 prompt 和工具输出
+（见过单次 53KB）。必须切 `## Response` 取正文并截断，整份发出去会撑爆微信单条上限。
+脚本类任务的 output 是纯 stdout，但有个 `# Cron Job: …\n---\n` 头部要剥掉。
+
+### 改完之后必须端到端验一遍
+
+1. 最小环境直接跑：`env -i HOME=/opt/data PATH=/usr/bin:/bin /opt/data/.venv/bin/python3 <脚本>` → exit 0，stderr 为空
+2. 用 `cronjob_manage(action='run')` 真跑一次，回查 `executions` 确认 `delivery_outcome='delivered'`
+3. **幂等**：紧接着再跑一次，输出必须 **0 字节**，状态文件里 `inflight` 已全部转为 `sent`
+
+第 3 步最容易漏。只在手工路径下跑时 `last_self_outcome()` 拿到的是 `None`（因为还没有 cron 执行记录），
+两相逻辑永远不会转 `sent`，会误以为“设计如此”。必须以 cron 任务身份跑过两轮才算验完。
+
 ## 二、复现：用最小环境跑，别用登录 shell
 
 ```bash
@@ -171,3 +229,6 @@ exit 1
 ## 支持文件
 
 - `scripts/run_under_cron_env.sh`——用最小 PATH/HOME 跑任意脚本，复现 cron 环境。
+
+投递补发脚本不放在本 skill 目录，而在 `/opt/data/scripts/redeliver_failed.py`＋`README-redeliver.md`
+（路径硬编码了本机 cron 目录，搬进去反而容易与运行中的定时任务脱节）。

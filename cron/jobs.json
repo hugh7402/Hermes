@@ -20,15 +20,15 @@
       "schedule_display": "0 8 * * *",
       "repeat": {
         "times": null,
-        "completed": 173
+        "completed": 177
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-06-16T21:38:59.096552+08:00",
-      "next_run_at": "2026-11-27T08:00:00+08:00",
-      "last_run_at": "2026-11-26T08:02:09.385302+08:00",
+      "next_run_at": "2026-12-01T08:00:00+08:00",
+      "last_run_at": "2026-11-30T08:02:22.517289+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -48,13 +48,13 @@
       "fire_claim": null,
       "failure_streak": 0,
       "last_dispatch": {
-        "scheduled_at": "2026-11-26T08:00:00+08:00",
-        "dispatched_at": "2026-11-26T08:00:39.909127+08:00",
-        "lateness_seconds": 39.9,
+        "scheduled_at": "2026-11-30T08:00:00+08:00",
+        "dispatched_at": "2026-11-30T08:00:51.151876+08:00",
+        "lateness_seconds": 51.2,
         "kind": "on_time"
       },
       "canonical_completions": [
-        "f1133d92f89e48009e5dd49bf3aa1178"
+        "8a807de07a214ef3af42201505aad097"
       ],
       "last_delivery_reached_none": null
     },
@@ -86,9 +86,9 @@
       "paused_reason": null,
       "created_at": "2026-06-17T16:01:33.575816+08:00",
       "next_run_at": "2026-12-01T20:00:00+08:00",
-      "last_run_at": "2026-11-01T20:00:38.653372+08:00",
-      "last_status": "error",
-      "last_error": "Script exited with code 127\nstderr:\n/opt/data/scripts/lint_vault.sh: line 4: uv: command not found",
+      "last_run_at": "2026-11-30T14:11:20.748680+08:00",
+      "last_status": "ok",
+      "last_error": null,
       "last_delivery_error": null,
       "deliver": "origin",
       "origin": {
@@ -101,7 +101,7 @@
       "workdir": null,
       "profile": null,
       "fire_claim": null,
-      "failure_streak": 1,
+      "failure_streak": 0,
       "last_dispatch": {
         "scheduled_at": "2026-11-01T20:00:00+08:00",
         "dispatched_at": "2026-11-01T20:00:37.703527+08:00",
@@ -135,18 +135,18 @@
       "schedule_display": "5 12 * * *",
       "repeat": {
         "times": null,
-        "completed": 163
+        "completed": 167
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-06-18T22:31:48.412387+08:00",
-      "next_run_at": "2026-11-27T12:05:00+08:00",
-      "last_run_at": "2026-11-26T12:06:05.300981+08:00",
-      "last_status": "ok",
+      "next_run_at": "2026-12-01T12:05:00+08:00",
+      "last_run_at": "2026-11-30T12:06:16.579136+08:00",
+      "last_status": "delivery_failed",
       "last_error": null,
-      "last_delivery_error": null,
+      "last_delivery_error": "live adapter send failed: iLink sendmessage session not ready: ret=-2 errcode=None errmsg=prepare failed — the user must send the bot a message first (or re-pair); live adapter delivery to weixin:o9cq807-R1vQ2rE1tVqRjIack5QA@im.wechat failed: iLink sendmessage session not ready: ret=-2 errcode=None errmsg=prepare failed — the user must send the bot a message first (or re-pair); delivery error: Weixin send failed: iLink sendmessage session not ready: ret=-2 errcode=None errmsg=prepare failed — the user must send the bot a message first (or re-pair) (target weixin:o9cq807-R1vQ2rE1tVqRjIack5QA@im.wechat)",
       "deliver": "origin",
       "origin": {
         "platform": "weixin",
@@ -163,15 +163,15 @@
       "fire_claim": null,
       "failure_streak": 0,
       "last_dispatch": {
-        "scheduled_at": "2026-11-26T12:05:00+08:00",
-        "dispatched_at": "2026-11-26T12:05:39.929918+08:00",
-        "lateness_seconds": 39.9,
+        "scheduled_at": "2026-11-30T12:05:00+08:00",
+        "dispatched_at": "2026-11-30T12:05:51.132317+08:00",
+        "lateness_seconds": 51.1,
         "kind": "on_time"
       },
       "canonical_completions": [
-        "57add0c381af458da1d1d2656def245d"
+        "fbc226d37a7f4fd4b316921a46f11a25"
       ],
-      "last_delivery_reached_none": null
+      "last_delivery_reached_none": true
     },
     {
       "id": "738a78285a03",
@@ -195,15 +195,15 @@
       "schedule_display": "5 18 * * 1,4",
       "repeat": {
         "times": null,
-        "completed": 38
+        "completed": 39
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-07-29T11:24:16.842788+08:00",
-      "next_run_at": "2026-11-30T18:05:00+08:00",
-      "last_run_at": "2026-11-23T18:06:00.912338+08:00",
+      "next_run_at": "2026-12-03T18:05:00+08:00",
+      "last_run_at": "2026-11-26T18:05:53.492141+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -220,14 +220,14 @@
       ],
       "workdir": "/opt/data",
       "fire_claim": {
-        "at": "2026-11-26T18:05:40.031906+08:00",
-        "by": "hermes:178:66eecf86b11a4d7bb8aa7e757b16ce50"
+        "at": "2026-11-30T18:05:51.243535+08:00",
+        "by": "hermes:188:e3afb83bba684a8dae333e31ffb0fe0b"
       },
       "failure_streak": 0,
       "last_dispatch": {
-        "scheduled_at": "2026-11-26T18:05:00+08:00",
-        "dispatched_at": "2026-11-26T18:05:39.927831+08:00",
-        "lateness_seconds": 39.9,
+        "scheduled_at": "2026-11-30T18:05:00+08:00",
+        "dispatched_at": "2026-11-30T18:05:51.138072+08:00",
+        "lateness_seconds": 51.1,
         "kind": "on_time"
       },
       "last_failure": {
@@ -260,15 +260,15 @@
       "schedule_display": "*/30 * * * *",
       "repeat": {
         "times": null,
-        "completed": 3094
+        "completed": 3270
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-09-23T08:19:40.068078+08:00",
-      "next_run_at": "2026-11-26T18:30:00+08:00",
-      "last_run_at": "2026-11-26T18:00:41.695312+08:00",
+      "next_run_at": "2026-11-30T18:30:00+08:00",
+      "last_run_at": "2026-11-30T18:00:53.646311+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -279,9 +279,9 @@
       "workdir": null,
       "fire_claim": null,
       "last_dispatch": {
-        "scheduled_at": "2026-11-26T18:00:00+08:00",
-        "dispatched_at": "2026-11-26T18:00:39.927177+08:00",
-        "lateness_seconds": 39.9,
+        "scheduled_at": "2026-11-30T18:00:00+08:00",
+        "dispatched_at": "2026-11-30T18:00:51.133850+08:00",
+        "lateness_seconds": 51.1,
         "kind": "on_time"
       }
     },
@@ -308,15 +308,15 @@
       "schedule_display": "45 13 * * *",
       "repeat": {
         "times": null,
-        "completed": 3
+        "completed": 7
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-11-23T15:43:48.635237+08:00",
-      "next_run_at": "2026-11-27T13:45:00+08:00",
-      "last_run_at": "2026-11-26T13:45:41.093182+08:00",
+      "next_run_at": "2026-12-01T13:45:00+08:00",
+      "last_run_at": "2026-11-30T13:59:18.476284+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -338,12 +338,70 @@
       "wrap_response": false,
       "fire_claim": null,
       "last_dispatch": {
-        "scheduled_at": "2026-11-26T13:45:00+08:00",
-        "dispatched_at": "2026-11-26T13:45:39.909942+08:00",
-        "lateness_seconds": 39.9,
+        "scheduled_at": "2026-11-30T13:45:00+08:00",
+        "dispatched_at": "2026-11-30T13:45:51.135510+08:00",
+        "lateness_seconds": 51.1,
+        "kind": "on_time"
+      },
+      "last_delivery_reached_none": null
+    },
+    {
+      "id": "7b542815f5a8",
+      "name": "失败投递补发",
+      "prompt": "脚本直出：扫描 cron 投递失败的输出并补发到微信（无需 LLM）",
+      "skills": [],
+      "skill": null,
+      "model": null,
+      "provider": null,
+      "base_url": null,
+      "script": "redeliver_failed.py",
+      "no_agent": true,
+      "monitor_script": null,
+      "monitor_url": null,
+      "monitor_state": null,
+      "context_from": null,
+      "schedule": {
+        "kind": "cron",
+        "expr": "*/30 8-23 * * *",
+        "display": "*/30 8-23 * * *"
+      },
+      "schedule_display": "*/30 8-23 * * *",
+      "repeat": {
+        "times": null,
+        "completed": 8
+      },
+      "enabled": true,
+      "state": "scheduled",
+      "paused_at": null,
+      "paused_reason": null,
+      "created_at": "2026-11-30T14:10:29.598528+08:00",
+      "next_run_at": "2026-11-30T18:30:00+08:00",
+      "last_run_at": "2026-11-30T18:00:51.640172+08:00",
+      "last_status": "ok",
+      "last_error": null,
+      "last_delivery_error": null,
+      "last_delivery_unverified": null,
+      "last_failure": null,
+      "failure_streak": 0,
+      "deliver": "origin",
+      "origin": {
+        "platform": "weixin",
+        "chat_id": "o9cq807-R1vQ2rE1tVqRjIack5QA@im.wechat",
+        "chat_name": null,
+        "thread_id": null,
+        "user_id": "o9cq807-R1vQ2rE1tVqRjIack5QA@im.wechat",
+        "scope_id": null
+      },
+      "enabled_toolsets": null,
+      "workdir": null,
+      "fire_claim": null,
+      "last_dispatch": {
+        "scheduled_at": "2026-11-30T18:00:00+08:00",
+        "dispatched_at": "2026-11-30T18:00:51.133850+08:00",
+        "lateness_seconds": 51.1,
         "kind": "on_time"
       }
     }
   ],
-  "updated_at": "2026-11-26T18:05:40.033027+08:00"
+  "updated_at": "2026-11-30T18:05:51.244447+08:00"
 }

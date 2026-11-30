@@ -53,6 +53,27 @@ def curl(url, outfile, ref=None, mtime=50, tries=3):
     return size, code
 
 
+def src_rank(path: str) -> int:
+    """来源质量档位，数字越小越优先（用户要求：人工翻译优先）
+
+    0 = transub / 人工·社区成句翻译（成句自然、重复率低）
+    1 = 其他 zh-CN 直译页（多为社区搬运）
+    2 = whisperjav（ASR 语音识别 + 机翻，会把语气词全转出来，重复率天然偏高）
+    3 = aisubs / ai / auto / mt 等明确标注的机器翻译
+    4 = orig 原版（非中文，兜底才会走到）
+    """
+    p = path.lower()
+    if 'whisperjav' in p:
+        return 2
+    if any(k in p for k in ('aisubs', 'auto', '-ai.', 'aigen', '_mt', 'machine')):
+        return 3
+    if 'orig' in p:
+        return 4
+    if 'transub' in p:
+        return 0
+    return 1
+
+
 def score(txt):
     han = len(re.findall(r'[\u4e00-\u9fff]', txt))
     kana = len(re.findall(r'[\u3040-\u309f\u30a0-\u30ff]', txt))
@@ -120,14 +141,20 @@ for pi, p in enumerate(pages, 1):
             continue
         txt = pathlib.Path('/tmp/_ss.srt').read_text('utf-8', 'ignore')
         s = score(txt)
+        s['src'] = src_rank(x)          # 来源质量档位（人工/社区优先）
         print(f"        {'✅' if s['ok'] else '❌'} 汉字{s['han']:5d} 重复{s['dup']:5.1f}% "
-              f"尾点{s['end']//60:3d}分 覆盖{s['cov']:5.1f}%  {x[-44:]}")
+              f"尾点{s['end']//60:3d}分 覆盖{s['cov']:5.1f}%  [档{s['src']}] {x[-44:]}")
         found.append((s['ok'], s, tgt, pathlib.Path('/tmp/_ss.srt').read_bytes()))
 
 if not found:
     sys.exit('  ❌ 所有链接都抓不下来（网络问题，不是没字幕）')
 
-found.sort(key=lambda r: (not r[0], -r[1]['han'], r[1]['dup'], -r[1]['cov']))
+# 🚨 选版顺序：来源质量 → 汉字数 → 重复率 → 覆盖
+#    用户明确要求「人工翻译优先」（2026-11-27）。transub 这类成句自然、重复率低；
+#    whisperjav 是 ASR+机翻，会把「啊/嗯」语气词全转出来，重复率天然偏高。
+#    实测 IPZZ-927：transub 8173字/重复6.5%/覆盖100% 明显优于 whisperjav 8642字/重复16.1%/99.8%。
+#    只按字数排会选中字数多但更啰嗦的机翻版，所以档位必须排在字数之前。
+found.sort(key=lambda r: (not r[0], r[1]['src'], -r[1]['han'], r[1]['dup'], -r[1]['cov']))
 good, s, tgt, data = found[0]
 out = OUT / f'{KEY.lower()}.srt'
 out.write_bytes(data)
