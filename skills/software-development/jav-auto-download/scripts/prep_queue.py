@@ -132,7 +132,8 @@ def run_prep(code, target):
                                    '详情页', '已删', 'GB ')):
             print(f'  [prep] {line}', flush=True)
     if '已重命名' in out or '空文件夹已删' in out:
-        return True, False
+        return True, False, None   # 🚨 必须返 3 值：main 里按 (ok, throttled, cand) 解包，
+                                   #    只返 2 值会让「成功」的那一条把整个队列掀翻（ATID-491 实测）
     # 详情页拿不到 = 限流，换节点有意义；拿到了却没「选定」= 选版规则全否，换节点白费
     throttled = ('未搜到该番号' in out) or ('详情页: None' in out)
     cand = []

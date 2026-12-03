@@ -206,6 +206,52 @@ curl -s -o /dev/null -w '%{http_code}\n' -m 10 -x http://127.0.0.1:10808 https:/
 收到新任务先看有没有轮换在跑，排队，不要并发。走直连的任务（WebDAV rclone、`--noproxy '*'` 的站点）
 不受影响，可以和切节点任务同时跑。
 
+### 🚨 进程在跑、端口在听、但出口全断 —— 「真活假通」（上游节点已死）
+
+与上一条的「假活」相反，却更容易骗人：`ps` 有进程、**10808 也在正常监听**（`/dev/tcp` 能连上）、
+`proxy.sh status` 报「运行中」，但**每一条出站连接都超时**。日志是同一个特征：
+
+```
+ERROR[0017] connection: open outbound connection: context deadline exceeded
+ERROR[0035] connection: open outbound connection: context deadline exceeded
+```
+
+**根因**：`reality_active.json` 指向的那个上游节点（`server:port`）已经失效。
+本机这一侧一切正常，坏的是对端。
+
+**为什么危险**：`proxy.sh start` 只管进程在不在，**看到进程活着就报「已在运行」然后什么都不做**。
+所以任何「先 `proxy.sh start` 再发请求」的调用方都拿不到任何错误信号，
+**真正的失败要拖到业务层才暴露**（如 git 报 `cannot complete SOCKS5 connection to github.com`）。
+
+**判据（三条同时成立就是这个状态）**：
+1. `ps` 有 `sing-box run` 进程、`/dev/tcp/127.0.0.1/10808` 能连上
+2. `curl -s -o /dev/null -m 8 -x socks5h://127.0.0.1:10808 https://github.com` 非 200
+3. `proxy.sh log` 里是成片的 `context deadline exceeded`
+
+**解法：换节点，重启同一个节点没用。** 不带 `--node` 跑全量遍历，让它自己挑一个通的：
+
+```bash
+timeout 420 bash /opt/data/proxy-skill/proxy_auto_switch.sh
+```
+
+实测一次遍历 8 个节点全 ✗、第 9 个（AWS新加坡02）✅ 并自动切过去，出口 IP 一变即恢复。
+**遍历要给分钟级 timeout（420s 量级）**，默认短超时会把搜寻掐在半路。
+
+#### 调用方规则：依赖代理的任务，必须自己实测出口
+
+**不要以为调用过 `proxy.sh start` 就等于代理可用。** 任何要访问境外资源的脚本/定时任务，
+在发第一个真请求之前先用一次 8 秒内探针确认出口：
+
+```bash
+proxy_ok() { curl -s -o /dev/null --max-time 8 -x socks5h://127.0.0.1:10808 https://github.com 2>/dev/null; }
+bash /opt/data/proxy-skill/proxy.sh start >/dev/null 2>&1
+sleep 2
+proxy_ok || timeout 420 bash /opt/data/proxy-skill/proxy_auto_switch.sh >/dev/null 2>&1
+```
+
+并在**真正失败时再换一次节点重试一次**，仍失败才告警。只靠 `proxy.sh start` 的推送/备份类任务
+会在这个状态下连续失败，而每次都看起来「正常启动」——故障就这么挂一周没人发现。
+
 ### 🚦 常用金融/宏观数据源可达性（2026-11-26 实测）
 
 做数据类任务前先看这张表，不要逐个盲试。**原则：能直连的一律直连（不占代理带宽、不依赖代理存活），只有被 403 的才走代理。**

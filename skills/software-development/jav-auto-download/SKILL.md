@@ -36,6 +36,11 @@ description: 给定番号 → 搜javdb获取磁链 → 按规则选择（字幕�
 > 用户会逐字核对这一位，插错或漏掉都得回云端改名重来。`scripts/prep_dl.py` 的 `ensure_version_tag()` 已实现并有自测用例——但它定义在 `main()` 内部，**不能 `import` 出来当模块级函数调用**；要验证就跑脚本本身，别用 `getattr` 取不到就断定脚本缺这个功能。
 > 片源无 -C/-UC 时（javdb 只有普通版）标签位留空，**并且必须补外挂中文字幕**（否则就是“下了但没字幕”）。
 >
+> 🚨 **只有 `-C` / `-UC` 配进文件名，其余后缀一律不插。** 磁链 `dn=` 里常见的 `-LTX`、`-FHD`、`-HD`、`-AI`、
+> `-4K`、`MP4_720p`、上传组域名前缀（`4k2.me@`、`4k688.com@`）都是**发布组/画质标记，不是版本标签**，
+> 插进最终名会拼出 `SORA-660-LTX-栗宮-…` 这种用户没要求过的名字。判据：`ensure_version_tag()` 只认
+> `-(UC|C)(?=[\s._\-]|$)`，别的标签交给人工确认，不要顺手加。
+>
 > 🚨 **重命名必须保留真实容器扩展名，mkv 不许写成 mp4。** `prep_dl.py` / `prep_from_btih.py` 默认按 `.mp4` 拼最终名，
 > 遇到 `xxx@CODE_[4K].mkv` 这类 MKV 片源会产出「扩展名与实际容器不符」的文件——部分播放器（电视、盒子）
 > 按扩展名挑解码器会直接打不开。判据看**磁链 `dn=` 或离线文件夹里主视频的扩展名**，不是看习惯。
@@ -56,6 +61,45 @@ description: 给定番号 → 搜javdb获取磁链 → 按规则选择（字幕�
 体积在 `m.start()+900` 范围内**先把标签剥成纯文本再匹配**、并解析 `N個文件`。
 **影响：体积解析失败时「清晰度优先 / <2GB 跳过」全部形同虚设**，可能下了标清版却以为选了高清。
 验收（换番号即可）：`get_magnets(search_javdb('JUR-867'))` 应返回 4 条 6.48/6.45/1.57/1.49GB（`-U` 3.20GB 已被过滤）。
+
+## 🚨 队列脚本的三个坑（2026-12-03 实测，每个都会让整批白跑）
+
+**① `prep_queue.py` 成功分支返回值个数不对 → 成功的任务把整个队列掀翻。**
+`run_prep()` 正常路径写 `return False, throttled, cand`（3 值），成功路径却写成 `return True, False`（2 值），
+而 `main()` 一律按 `ok, throttled, cand = run_prep(...)` 解包：
+ATID-491 云端已经下好、广告已清、名字已改对，**却抛 `ValueError: not enough values to unpack (expected 3, got 2)`
+把整个队列崩掉，后面的 PPPE-368 一条都没轮到**。
+排查时极易误判成「离线失败」或「限流」——因为它前面刚打印完 `已重命名` 和完整的云端文件列表。
+已修成 `return True, False, None`（`.tmp_tests` 与本 skill 的 `scripts/prep_queue.py` 各一份）。
+**遇到队列「跑完一半突然 traceback」，先回云端核对到底成了几条**，很可能比日志显示的多；
+别急着重跑——重跑会再烧一次 javdb 配额并把状态正确的条目重新提交离线。
+
+**② `.tmp_tests` 里的脚本可能是旧版，`cp -n` 不会覆盖它。**
+`cp -n`（no-clobber）会**静默跳过已存在的文件**，于是你「更新」完脚本、跑起来还是旧的：
+旧版 `prep_queue.py` 没有 `--add`，`python3 prep_queue.py --add 番号 "目标名"` 里的参数**被完全忽略**，
+脚本转头把 `prep_queue.json` 里遗留的老任务从头跑一遍（实测去碰了 KTB-124 等 `offline_pending` 条目）。
+**换脚本一律用 `cp -f`**，跑之前先比对 `stat -c%s` 新旧尺寸，并 `grep -c 'merge_pending\|--add' prep_queue.py`，
+结果 0 就是旧版。
+
+**③ 队列里遗留的 `offline_pending` 条目会抢 javdb 配额。**
+上次会话没收尾的条目在本轮会被重新拿去搜 javdb，而 javdb 每 IP 只给 1–3 次。
+只处理新番号时：先把老队列 `cp prep_queue.json prep_queue.bak-<时间>.json` 备份，
+再写一份只含本次目标的新队列，**别直接往老队列里追加**。老条目要续上再单独跑。
+
+**④ 想精确控制「本轮只跑这几条」，直接写 `prep_queue.json`，别用 `--add`。**
+`--add` 把条目写进 `prep_pending.json` 后，同一个进程会继续 `merge_pending()` 并**开跑整个队列**，
+不是「只追加、不开跑」的语义；旧版甚至根本没有 `--add`，参数被忽略后照样跑老队列。
+可靠做法（本次连续四单都这么干）：
+```python
+import json, pathlib
+QF = pathlib.Path('/opt/data/.tmp_tests/prep_queue.json')
+q = [it for it in json.loads(QF.read_text()) if it['status'] not in ('pending',)]   # 已完成的留着
+q.append({'code': CODE, 'target': TARGET, 'task': 'prep', 'status': 'pending'})
+QF.write_text(json.dumps(q, ensure_ascii=False, indent=2), encoding='utf-8')
+```
+然后 `background=true` 跑 `prep_queue.py`，它只处理 `pending`、跳过 `done/reported/failed/needs_user`。
+**队列中途崩过之后要把「其实已经成功」的那条手动改成 `done` 再重跑**，否则它会重新烧一次 javdb 配额
+并把已下好的条目重新提交离线。
 
 ## 开工前 30 秒自检（每次收到番号先跑，缺一项就会中途卡住）
 
@@ -325,6 +369,16 @@ for s in [p for p in d.iterdir() if p.suffix.lower() in ('.srt', '.ass')]:
 3. **时间轴尾点 ≥ 片长的 90%**（这条最关键，AI 版常常只译前半段）
 
 只数汉字等于没验。交付前把这三项一起报给用户。
+
+**超标时的交付口径：列证据让用户拍板，不要自己删掉、也不要自己配上。**
+`subcat_zh_scan.py` 在「最佳候选也不达标」时仍会把 srt 落盘并打印实测值，正确动作是**保留该文件**，
+然后把三样东西一起摆给用户：① 三项判据实测值（汉字数 / 重复率 / 时间轴覆盖率）；
+② **高频重复行 Top-N**（`Counter(文本行).most_common()`，实测某份「停止」出现 303 次、「好痛」88 次）；
+③ 两三个明显错译的例子（实测「荒野」「非常酷」「凉爽的」在剧情里讲不通）。
+有这三样用户才判断得了；只说「重复率 62.3% 超标」等于把决定推回去又不给依据。
+**超标 ≠ 不可用**：用户看完仍可能选「配上吧」——此时照配、改名成与视频同名，但交付说明里要写清
+「这是机翻、某些词重复得吵」，别事后被追问才承认。另记住 `zh-CN` 与 `zh-TW` 若汉字数、重复率完全一致，
+**就是同一份内容**，换语种没意义，不要为此多下一轮。
 
 **🚨 抽帧验语言不能只抽 3-4 帧，长片要抽到 10 帧。** 2026-11-27 KTB-124-UC（202 分钟）
 先用 4 帧验，四帧全无字幕、只读到 `QQTang.com` 水印，差一点判「-UC 标签不成立」；
@@ -1633,6 +1687,27 @@ ffmpeg -ss 2400 -i "<视频>" -frames:v 1 \
 再用视觉看图（只问“有没有叠加的字幕文字，原样抄出来”）。**只要任意一帧读得出中文 → 判定为内嵌中文硬字幕**，
 `-C` 保留在文件名里、不再补 srt；三帧都没有才走 subtitlecat。注意单帧没台词是常态，**不要因为某一帧空白就下结论**，
 也别把裁切过窄导致文字被截断当成“没有字幕”。
+
+**🚨 反过来也一样：只有一帧命中就先别定案，要在命中点附近加密复核。**
+痴汉/露出这类片对白极稀疏，10 帧里可能只有 1–2 帧有字；但**单帧出现也可能是一次性场景文字、贴片弹幕、
+或别处的硬字幕串入**。实测某部片首轮 8 帧只有 6000s 一帧读到中文「已经湿了」，第 6600s 又读到
+「不要不要啊」——两处独立命中才敢判「片内自带中文硬字幕、不补外挂」。
+做法：命中后取该时间点 ±200s 内加密再抽 5–7 帧复读，**能持续读到中文对白**才判有；
+只出现一次就按「无中文对白」处理，别拿一条孤证去省掉字幕。
+
+**省 vision 调用的做法：把多帧裁切条带垂直拼成一张长图，一次读 8–15 帧。**
+逐帧调用看图既慢又贵，拼接后一次提问即可拿到逐帧结论：
+```python
+from PIL import Image, ImageDraw
+ims = [Image.open(f) for f in frames]                 # 已按 crop=iw:ih*0.18:0:ih*0.78 裁好
+w = max(i.width for i in ims); h = sum(i.height + 18 for i in ims)
+sheet = Image.new('RGB', (w, h), 'black'); dr = ImageDraw.Draw(sheet); y = 0
+for f, i in zip(frames, ims):
+    sheet.paste(i, (0, y)); dr.text((8, y + 2), f.split('/')[-1][:-4], fill='yellow'); y += i.height + 18
+sheet.save('/tmp/subchk/sheet.png')
+```
+提问要写明「从上到下依次是 600s/1500s/…，逐条回答有没有对白字幕、中文还是日文、原样抄出能看清的字，
+台标/水印/场景内文字不算对白字幕」，否则模型会把水印时间码当成字幕。
 
 **🚨 裁切框必须完整框住字幕带，否则会把半截字读成语种误判。** 实测用 `crop=ih*0.30:0:ih*0.64`
 只露出了字幕的上半部分，模型把半个字的残件读成日文假名「の」，于是把一部**内嵌简体中文**的片子判成

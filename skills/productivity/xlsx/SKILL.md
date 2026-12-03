@@ -33,6 +33,41 @@ scripts are argparse CLIs that print JSON and use explicit UTF-8 I/O.
 - Recalculating formulas headlessly via LibreOffice
   (`xlsx_recalc.py`).
 - CSV interop with type inference and non-UTF-8 encodings.
+- **Merging several sheets into one master table**: when the user hands you a
+  workbook with two or more similarly-shaped sheets (e.g. a build-scope table
+  and an operations-scope table) and asks for "one combined table with these
+  columns". The sheets usually differ in the MIDDLE of the column list, so
+  matching by column letter silently scrambles every field to its right; and
+  the hierarchical fill-down must reset at each level boundary or a lower
+  level leaks across. Procedure, the reset-on-boundary algorithm, and the
+  cell-by-cell verification: `references/sheet-merge.md`.
+- **Joining a second workbook onto an existing master table by name** ("match on
+  the system name and pull its supplier column in"). Never hand this straight to a
+  dict lookup: the two tables almost never agree on granularity, hierarchy, or
+  naming. Diagnose first — bucket every row into uniquely-matched / matched-but-
+  multi-valued / unmatched, list the residue, and get the user's ruling BEFORE
+  writing the output. Two hard prerequisites that fail SILENTLY: expand the
+  source sheet's merged cells first (otherwise a parent-level name matches only
+  its anchor row and picks that one row's value for the whole group), and do not
+  assume a fixed hierarchy depth — scan every blank-headed column between the
+  content column and the money column (the real leaf is often one level deeper
+  than you think). **Re-derive that column mapping every time the user re-sends the
+  sheet as "the latest version"** — levels get promoted (a wrapper level deleted, so
+  the child becomes level one) or a new deepest level appears between sends, and a
+  reused mapping silently drops or misplaces a whole level. Dump the hierarchy
+  (level columns joined by "/") for all rows before writing anything, and confirm
+  no unread column holds data. Algorithm, the leaf→leaf-alias→parent→parent-alias ordering,
+  the full-width-suffix normalization order, why positional pairing mis-assigns,
+  and the yellow-fill delivery convention. It also covers the **reverse direction**
+  the same user asks for next — "base the output on the OTHER table's content list and
+  hang this table's detail rows off it" — where one content row expands to many detail
+  rows, and same-content/multi-candidate rows must be de-duped by full hierarchy path
+  before any count is reported (`references/cross-table-name-join.md`).
+- **Confidential client deliverables never land in git-tracked directories.**
+  `skills/` and the template library are committed and pushed by the periodic
+  auto-backup; write deliverables to the gitignored output directory (or a
+  gitignored project-specs dir) and confirm with `git check-ignore -v <path>` plus
+  `git ls-files <path> | wc -l` (must be 0) before telling the user it is safe.
 - **Filling a phased work-plan sheet from an indicator/target sheet**:
   per-phase date windows, task granularity copied from an example
   sheet's shape, merged category column, coverage against a source
@@ -225,6 +260,21 @@ LibreOffice or hand the file to the user unconverted.
   workbook (one sheet of items to add, one of deliberate skips, one of upstream
   gaps) and never touch the original unless the user said to modify it. Same rule
   applies to any user-supplied document you are auditing.
+- **When the user sends your deliverable back with manual fixes, THEIR file becomes
+  the baseline — and the upstream source table does NOT get retro-synced.** The cycle
+  is: diff their copy against yours cell by cell to enumerate exactly what they changed
+  (they will usually delete the helper columns and the flagged-rows sheet you added —
+  that is not lost data); install theirs under the canonical filename and move YOUR
+  auto-generated version into an archive subdirectory for traceability; then record a
+  baseline note (hash, row×column counts, value distributions of the key columns, the
+  enumerated manual edits marked "do not revert", and the residual disagreements listed
+  below) in the gitignored project-specs dir so later sessions read that instead of
+  re-deriving from the sources. Anywhere the baseline now disagrees with the upstream
+  table is **recorded, not written back** — writing those edits into the upstream table
+  silently mutates a document someone else owns; ask first. Full procedure and the
+  two edge cases (hand-edited values that break a column's uniform format, and edits to
+  hierarchy columns that are restructuring rather than corrections):
+  `references/cross-table-name-join.md`, last section.
 - **`max_row` / `max_column` can be wildly inflated.** A sheet showing
   `max_row=1044108` often holds a few hundred real rows — stray
   formatting or a cleared region keeps the recorded dimension huge, and

@@ -33,6 +33,9 @@ SOUL.md
 infographic/
 infographic_gen.py
 daily_stock_analysis/
+
+# 涉密项目模板与规范（四川数字政府等），严禁随备份推到 GitHub
+.ppt-specs/
 frontend-slides/
 humanize-ppt/
 
