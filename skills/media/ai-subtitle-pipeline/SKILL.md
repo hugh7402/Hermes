@@ -21,6 +21,13 @@ requires-skills: [movie-download]
 
 ## 第一步：先确认"真的没字幕"（别信标题）
 
+> **yt-dlp 已就位**：`/opt/data/bin/yt-dlp` 是个包装器，指向 `/opt/data/.venv` 里的
+> yt-dlp（**2026.11.23**，1752 个提取器，随 `uv pip install -U yt-dlp` 升级）。
+> 包装器唯一作用是 `unset PYTHONPATH`——本机环境常带着浏览器 harness 的
+> python3.14 site-packages，会把 venv 的 pycryptodome 顶掉，导致
+> `from Crypto.Cipher import AES` 报 ImportError。**别把这个包装器换成软链**。
+> yt-dlp 站点适配变化很快，抓取失败先 `yt-dlp --version` 再 `uv pip install -U yt-dlp`。
+
 ⚠️ **B站标题写"机翻中文字幕"可能是假的**——必须三查：
 
 ```bash

@@ -16,11 +16,37 @@ python3 $S/source_to_md/web_to_md.py  <URL>     # 网页（需 curl_cffi）
 只有主题没材料 → 先跑 `workflows/topic-research.md`。
 
 **A2 大纲（用户审核点，不可跳）** —
+
 ```bash
+# ① 先核版本：ppt-master 作为 --renderer 的合法取值，是 humanize-ppt ≥ v1.1.2 才有的
+git -C /opt/data/humanize-ppt describe --tags
+cd /opt/data/humanize-ppt && python3 humanize_ppt_v2.py --help | grep -A1 '\-\-renderer'
+#    choices 里含 ppt-master → 可以用；只有
+#    auto/guizang/beautiful-html-templates/html-ppt/frontend-slides
+#    → 装的还是 v0.9.x，必须先升级（`git -C /opt/data/humanize-ppt pull` 或切到 v1.1.2）
+
+# ② 出大纲（--ppt-master-repo 必须显式给，默认 None）
 cd /opt/data/humanize-ppt && python3 humanize_ppt_v2.py \
   --source <source.md> --out <outdir> --title "<标题>" \
-  --renderer ppt-master --lang zh --preview-outline
+  --renderer ppt-master \
+  --ppt-master-repo /opt/data/ppt-master-repo/v6.10.1 \
+  --preview-outline
+
+# ③ 用户点头后落确认标记
+#    （同样的参数，把 --preview-outline 换成 --confirm-outline）
+# ④ 再跑一遍，两个开关都不带 → 这时才写出 production prompt
 ```
+
+🚨 **不要加 `--lang zh`**。humanize-ppt 任何版本都没有这个参数，语言由脚本内部的
+`detect_language()` 从 source 正文自动判定；加上去必然报 `unrecognized arguments`。
+
+🚨 **`--ppt-master-repo` 不能省**。v1.1.2 默认值是 `None`，且会校验目标路径下必须存在
+`skills/ppt-master/SKILL.md`，所以传引擎**根目录**（`.../v6.10.1`），不要传到 `skills/` 里面。
+
+> `outline-preview.md` 头部有一行 `Renderer: guizang`——**上游第 3163 行写死的显示文本**，
+> 跟实际渲染器无关。别看到它就以为参数没生效。真实分派看 `--renderer`；
+> v1.1.2 里 `auto` 也默认落到 `ppt-master`。
+
 把每页标题和要点完整呈现给用户，**等确认**后再渲染。用户提意见就改 source.md 重跑。
 
 **用户拿回去改过的大纲，回收后先做编号自洽审计再动手。** 手改结构几乎一定留下旧编号：

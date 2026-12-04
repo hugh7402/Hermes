@@ -141,3 +141,41 @@ v6 把这三件事收成一条路线（`workflows/routing.md` §4：**pptx 被�
 
 内部三个不显然的处理（改脚本前先看）：font-size 按继承链取（它挂在父 `<g>` 上，不算就全按 16px）；
 占位符 `{{NAME}}` 按 `fs*1.2` 估宽（按字数估会虚胖到超画布）；包围盒夹到画布内。
+
+---
+
+## 6. 本 skill 的第二个外部依赖：humanize-ppt
+
+A2「出大纲」环节用的是另一个外挂仓库 `/opt/data/humanize-ppt`，
+**它不在 `skills/` 下、不受 git 跟踪，同样会静默落后**。截至 2026-12-04 已升到 **v1.1.2**。
+
+```bash
+git -C /opt/data/humanize-ppt describe --tags          # 应在 v1.1.2
+git -C /opt/data/humanize-ppt tag --sort=-v:refname | head -3
+# 回退点：本地标签 backup-v0.9.0-a4ee3c6
+```
+
+**判据是参数集，不是版本号**：`ppt-master` 作为 `--renderer` 的合法取值是 v1.1.2 才加的。
+
+```bash
+cd /opt/data/humanize-ppt && python3 humanize_ppt_v2.py --help | grep -A1 '\-\-renderer'
+```
+
+历史教训：**v0.9.0 装了很久，而 skill 里写的 `--renderer ppt-master --lang zh` 命令
+从写进去那天起就跑不通**（renderer 值不存在、`--lang` 两版都没有），一直没人发现，
+因为 PPT 实际产出绕过了这一步。所以：
+
+> **凡是 skill 里写死的外部命令，至少真跑一次。参数对不对不会自己暴露。**
+
+升级方法（上游是 git 仓库，回退靠 commit）：
+
+```bash
+cd /opt/data/humanize-ppt
+git tag -f backup-$(git describe --tags) $(git rev-parse --short HEAD)  # 留回退点
+git fetch --tags origin && git checkout v1.1.2
+```
+
+v1.1.2 新增的 ppt-master 集成参数（对我们最有用）：
+`--ppt-master-repo` / `--ppt-master-python` / `--ppt-master-template` / `--ppt-master-format` /
+`--ppt-master-native-objects` / `--ppt-master-transition` / `--ppt-master-visual-style` /
+`--ppt-master-visual-review` / `--ppt-master-animation`。
