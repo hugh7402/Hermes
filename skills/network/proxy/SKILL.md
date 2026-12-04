@@ -17,7 +17,9 @@ proxy skill (Hermes 接口层)
 │   ├── proxy.sh               → 启动/停止/状态/测速
 │   ├── proxy_auto_switch.sh   → 自动切换节点（订阅→解析→测试→切换）
 │   ├── subscription.conf      → 订阅地址 + 上次好节点（用户提供）
-│   ├── sing-box               → 代理核心
+│   ├── sing-box               → 代理核心（**v1.14.7**，2026-12-04 从 v1.11.4 升级）
+│   ├── sing-box-v1.11.4.bak   → 旧二进制备份（33MB，回退用）
+│   ├── reality_active.json.v1.11.4.bak → 配套配置备份
 │   ├── reality_active.json    → 当前活动配置（由自动切换脚本维护）
 │   ├── reality_us05.json      → 已验证节点配置
 │   └── node_*.json            → 自动切换生成的临时节点配置
@@ -311,6 +313,47 @@ export NO_PROXY=localhost,127.0.0.1,.local,.internal,223.5.5.5,10.0.0.0/8,172.16
 ```
 
 ## 踩坑记录
+
+### sing-box 升级（1.11.4 → 1.14.7，2026-12-04 已完成）
+
+**升级前必做：先验配置兼容性，再换二进制。** sing-box 跨几个小版本就可能改配置 schema，
+新二进制不认旧配置的话，换上去代理直接起不来。判据就一条：
+
+```bash
+# 新二进制放到临时位置，先 check 现有配置（不要先替换）
+/tmp/sing-box-1.14.7 check -c /opt/data/proxy-skill/reality_active.json
+echo $?          # 0 = 兼容，可以换；非0 = 要先改配置
+```
+
+本次两版对同一份 REALITY 配置都是 exit 0，所以直接换。完整流程：
+
+```bash
+cd /opt/data/proxy-skill
+cp -f sing-box sing-box-v1.11.4.bak                    # 备份二进制
+cp -f reality_active.json reality_active.json.v1.11.4.bak
+bash proxy.sh stop
+cp -f /tmp/sing-box-1.14.7 ./sing-box && chmod +x ./sing-box
+bash proxy.sh start
+# 判活：必须 204
+echo $?  # 看下面这条
+curl -s -o /dev/null -w '%{http_code}\n' -m 12 -x http://127.0.0.1:10808 https://www.google.com/generate_204
+```
+
+回退就一条：`cp -f sing-box-v1.11.4.bak sing-box && bash proxy.sh start`。
+
+**下载源的选择会影响成败**：GitHub release 直连在这台机器上只有 ~300KB/s，而走本地代理
+快 4 倍（实测 1.2MB/s）。固定用法：
+
+```bash
+curl -L -x http://127.0.0.1:10808 -C - -o /tmp/x.tar.gz <GitHub release URL>
+gzip -t /tmp/x.tar.gz && echo 完整    # 断点下载完必查，tar 能列出目录不代表完整
+```
+
+🚨 **`tar tzf` 能列出前几项 ≠ 文件完整**。截断的包也能列目录，真解包才报
+`gzip: stdin: unexpected end of file`。校验一律用 `gzip -t`。
+
+升级后实测：v1.14.7 启动正常，`generate_204` → 204，`github.com` → 200，
+`javdb.com/over18` → 302，出口 IP 正常。
 
 ### 🚨 订阅节点解析陷阱（2026-08-04）
 1. **REALITY 节点 ≠ TLS 节点**：订阅里 `security=reality` 的节点必须用 reality 配置（pbk/sid/fp），用普通 TLS 配置会全部超时（"bad HTTP protocol version"）。检查 `security` 参数决定配置类型。
