@@ -32,7 +32,7 @@
 | chunk-filled | 同上 `/chunk-filled` | 640 | 几何实心 | 科技感 |
 | simple-icons | 同上 `/simple-icons` | 3651 | 品牌 logo | 客户/竞品 logo |
 
-`ppt-master/templates/icons` 是相对 `/opt/data/ppt-master-repo/ppt-master-main/skills/ppt-master/` 的路径。
+`ppt-master/templates/icons` 是相对 `/opt/data/ppt-master-repo/v6.10.1/skills/ppt-master/` 的路径（v6 图标库五个子目录同名，已核）。
 
 ### 用 `scripts/svgicon.py`：一个图标 = 一个可编辑形状
 

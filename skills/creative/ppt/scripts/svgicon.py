@@ -22,7 +22,7 @@ from pptx.oxml.ns import qn
 from pptx.util import Emu, Inches, Pt
 
 A = 'http://schemas.openxmlformats.org/drawingml/2006/main'
-_TP = '/opt/data/ppt-master-repo/ppt-master-main/skills/ppt-master/templates/icons'
+_TP = '/opt/data/ppt-master-repo/v6.10.1/skills/ppt-master/templates/icons'
 LIBS = {
     'lucide': '/opt/data/cache/icons/lucide/icons',   # 1544 线描（项目常用）
     'tabler': _TP + '/tabler-outline',                # 5039 线描

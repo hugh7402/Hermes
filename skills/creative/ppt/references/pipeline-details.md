@@ -6,7 +6,7 @@
 
 **A1 取内容** — 非 Markdown 先转：
 ```bash
-S=/opt/data/ppt-master-repo/ppt-master-main/skills/ppt-master/scripts
+S=/opt/data/ppt-master-repo/v6.10.1/skills/ppt-master/scripts
 python3 $S/source_to_md/pdf_to_md.py  <file>    # PDF
 python3 $S/source_to_md/doc_to_md.py  <file>    # DOCX/EPUB/HTML/RST
 python3 $S/source_to_md/excel_to_md.py <file>   # XLSX
@@ -107,15 +107,74 @@ assert han_count(src) == han_count(out), '内容有出入'
 
 ---
 
-## 四、管线 B：套模板生成
+## 四、管线 B：套模板生成（v6 起并入 Edit Native PPTX）
+
+**v6 没有独立的「套模板」管线了。** 上游把它和「加备注/配音」一起并进 `Edit Native PPTX` 一条路线，
+判定口径写在 `workflows/routing.md` §4：**一份 pptx 被叫做模板、又要填新内容 → 走 Edit Native**，
+除非用户明说要「可复用的模板包」（那才走 `Create Template`）。
+
+核心模型从「克隆源页直接改 OOXML」换成了 **roundtrip 工作区**：
+`pptx_to_svg --roundtrip` 把源 pptx 连母版、布局、继承关系一起回读成可编辑 SVG，
+改完再 `svg_to_pptx --roundtrip` 写回，**没动过的页按原始 XML 原样 passthrough**。
+
+```bash
+S=/opt/data/ppt-master-repo/v6.10.1/skills/ppt-master/scripts
+
+# 1) 导入
+python3 $S/pptx_to_svg.py "<tpl.pptx>" -o "<proj>" --inheritance-mode both --roundtrip
+#    产出：authoring-svg-flat/ 可编辑SVG、sources/source.pptx 原件、
+#          analysis/native_structure.json 母版结构、animations.json、validation/
+
+# 2) 改：改 authoring-svg-flat/*.svg 里对应页；只加备注就只写 notes/<stem>.md
+
+# 3) 质检（必须带 --roundtrip）
+python3 $S/svg_quality_checker.py "<proj>" --roundtrip --json
+#    ⚠️ 实测这个 --json 输出的仍是人读格式，别想着管道喂给 json.load
+#    判读看两处：[ERROR] With errors: 0（不是 OK 的数量）+ 退出码 exit=0
+
+# 4) 导出
+python3 $S/svg_to_pptx.py "<proj>" --roundtrip
+
+# 5) 交付校验
+python3 $S/pptx_delivery_check.py "<proj>/exports/<打印出来的文件名>.pptx"
+```
+
+### 🚨 receipt 里的四个桶是本管线的唯一验收依据
+
+导出行形如 `Round-trip export summary: output_pages=N passthrough=P cloned_passthrough=C patched=M rebuilt=R`：
+
+| 桶 | 含义 | 自检口径 |
+|---|---|---|
+| `passthrough` | 原样回写，原始 XML 一字未动 | 你没改的页都应该落这里 |
+| `cloned_passthrough` | 计划里引用、但挂在克隆部件上 | 有页序调整时才出现 |
+| `patched` | 可见内容没变，只改了顺序/备注/切换/动画/配音时长 | **只加备注或只换切换 → 应该全落这里** |
+| `rebuilt` | 可见内容真的重画了 | **纯交付任务必须是 0**；有人改几页就等于几 |
+
+**`rebuilt` 对不上你实际改的页数，就是改错了地方**——要么改到了 `svg_final/` 而不是
+`authoring-svg-flat/`，要么改动了不该动的页。别只看「导出成功」。
+
+### 实测样例（数智公司模板 4 页，2026-12-04 在 v6.10.1 上跑通）
+
+```
+导入后不改直接导出    → passthrough=4  patched=0 rebuilt=0   ✅
+只给第1页加备注      → passthrough=3  patched=1 rebuilt=0   ✅ 可见页零改动
+-t fade 全篇换切换    → passthrough=0  patched=4 rebuilt=0   ✅ 切换属附注类改动
+加配音+自动翻页      → patched=4 rebuilt=0, Speaker notes: 4 page(s), 音频匹配 4/4
+```
+
+导入时的告警 `transition-not-reconstructed`（缺 `p14:dur` 精确时长）**是良性的**：
+源切换仍随页原生带过去，直到被 `-t` 替换为止，不用修。
+
+### 什么时候该改用 A 主流程
 
 | 情况 | 做法 |
 |---|---|
-| 模板**有正文占位符** | `workflows/template-fill-pptx.md`：克隆选中源页，OOXML 里直接改文字/表/图 |
-| 模板**只有标题槽**（如数智公司） | 用 python-pptx 基于母版 `add_slide(layout)` 拿到品牌元素（红线条/logo/页码），正文自行排布形状 |
-| 想要 SVG 自由设计 | `workflows/create-template.md` 先生成可复用模板包，再进 A |
+| 模板有完整版式，只是换文字/换数据 | Edit Native（本节） |
+| 模板**只有标题槽**（如数智公司），正文要自己排版 | 仍走 Edit Native，在对应页的 SVG 里排布；**不要**再用 python-pptx 手工 `add_slide` |
+| 要重画整页视觉 / 动页数结构 | A 主流程 |
+| 想要可复用模板包 | `Create Template`，再回来 |
 
-先跑 intake 看清槽位再决定，**不要凭感觉**：
+模板槽位仍可先摸底，**不要凭感觉**：
 ```bash
 python3 $S/pptx_intake.py <tpl.pptx> -o <proj>/analysis
 # → <stem>.identity.json（配色/字体/字号/实测用量）
@@ -262,3 +321,60 @@ python3 $S/beautify_inventory.py <proj>/analysis/<stem>.slide_library.json \
 交付时**明确告诉用户哪几页改了、哪些页没动**，不要让“美化了一整份”变成默认共识。
 
 ---
+
+## 五、管线 D：备注 / 配音 / 自动播放 / 切换（v6 起并入 Edit Native PPTX）
+
+旧版靠 `native_enhance_pptx.py`、`native_narration_pptx.py` 两个脚本，**v6 已删除**，
+能力并进同一个 roundtrip 工作区，产物都是「可见页零改动」。
+
+| 要什么 | 怎么落 | 验收 |
+|---|---|---|
+| 加/改备注 | 写 `notes/<svg-stem>.md`，一页一个文件 | 导出打印 `Speaker notes: N page(s)`，N 等于你写的文件数 |
+| 换页面切换 | 导出加 `-t <effect> [--transition-duration <秒>]` | `patched` 等于总页数、`rebuilt=0` |
+| 对象动画 | 写 `animations.json`，导出加 `--animation-config animations.json` | 同上 |
+| 配音 | 写完备注 → `notes_to_audio.py` → 导出加 `--recorded-narration audio --use-narration-timings` | `Narration audio matched: N/N slide(s)` |
+| 只想要干净版不要备注 | 导出加 `--no-notes` | `Speaker notes: 0 page(s)` |
+
+### 🚨 备注写作硬规则：只写口语人话
+
+`svg_to_pptx.py` 会把 Markdown 标记剥掉后嵌进备注，`notes_to_audio.py` 除了标题行之外
+**整段照读**。所以：
+
+- 备注里写 `[过渡]`、`（约 30 秒）`、`*强调*` 这类标记，**都会被念出来、也会显示在备注栏**。
+- 一页 2–5 句自然句；封面/章节/收尾 1–2 句。
+- 一种语言贯穿全篇，不要中英混。
+- **备注不许加页面上没有的信息**——它是「把这一页讲出来」，不是补充材料。
+
+### 🚨 配音要求每页都有备注，缺一页直接报错
+
+实测报错原文：`round-trip per-slide notes are incomplete; missing stems: slide_02, slide_03, slide_04`。
+这是**设计如此**（`notes_to_audio.py` 按 `page_plan.json` 解析 roster，拒绝不完整清单），
+不是 bug。要么补齐所有页的备注，要么别开配音。
+
+### 配音后端：默认用 edge
+
+```bash
+python3 $S/notes_to_audio.py "<proj>" --provider edge --voice zh-CN-XiaoxiaoNeural
+```
+
+`edge` = 微软 Edge TTS，**免费、无需 API key**，本机 `edge_tts 7.3.1` 已装，中文效果够用。
+其余后端 `qwen`（百炼，key 在 .env）、`minimax`、`elevenlabs`、`cosyvoice`、`openai` 都要 key 或额度。
+每页产出 `audio/<stem>.mp3` + `audio/<stem>.srt`，外加 `audio/manifest.json`。
+
+### 交付前必跑
+
+```bash
+python3 $S/pptx_delivery_check.py "<导出的.pptx>"
+```
+
+看 `errors` 是否为空（`advisories` 可读可忽略）。最常见的 advisory 是 `font_portability`
+（微软雅黑/黑体/华文细黑不在 Office 通用字体集里）——本 skill 的中文模板必然触发，属预期。
+
+---
+
+## 六、自建门禁与引擎版本无关
+
+`scripts/` 下七个脚本是**本 skill 自建**的，不来自 ppt-master。实测在 v6.10.1 的产物上
+`pptx_style_audit.py` 照常通过、`pptx_preview.py` 照常出图（注意它是**位置参数**：
+`pptx_preview.py in.pptx outdir`，不是 `-o`）。升级引擎不需要改它们，
+但 `svgicon.py` 硬编码了引擎图标目录，换版本要核一遍 `templates/icons/` 下的库名。

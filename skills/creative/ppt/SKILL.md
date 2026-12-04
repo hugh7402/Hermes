@@ -16,7 +16,7 @@ metadata:
 # PPT（唯一入口）
 
 做、改、美化中文 PPT 全部走本 skill。引擎是 **ppt-master**，仓库在
-`/opt/data/ppt-master-repo/ppt-master-main/`。
+`/opt/data/ppt-master-repo/v6.10.1/`（v6.10.1）。
 
 > 🚨 **迭代纪律**：SVG 是单项最大开销。先出文字版式稿让用户点头再写 SVG；换设计方向前先确认。
 > 预览图渲 1280–1400px；**不要每版都跑 vision**，小改动先用几何断言自验（越界/字宽/色板），
@@ -34,7 +34,7 @@ metadata:
 - 「做PPT／出几页PPT／把这份文档做成PPT」——从材料生成（管线 A）
 - 发来 `.pptx` 模板 ＋ 材料，说「用这个模板生成／填回去」——套模板（管线 B）
 - 发来 `.pptx` 说「美化／重新排版／内容不动／不够好看」——beautify（管线 C）
-- 成品要加备注、配音、自动播放、切换——native-enhance（管线 D）
+- 成品要加备注、配音、自动播放、切换——并入 Edit Native（管线 D）
 - 只有主题没材料——先 topic-research
 - 发来自己或别人的成品，说「做得不错／这个是我想要的／学习一下」——**拆参考稿，不产出新 PPT**；
   先做有效性判定再量参数 → `references/design-language-extraction.md`
@@ -142,6 +142,15 @@ D2.lead(sl, TX + 0.02, y, TW - 0.04, 0.50, [
 
 - **自有模板**：`数智公司`（联通红＋微软雅黑，公司汇报默认候选）——规范见 `数智公司/TEMPLATE.md`
 - **ppt-master 自带布局**：`government_blue`／`government_red`（政务）、`ai_ops`、`academic_defense`、`medical_university`、`psychology_attachment`、`pixel_retro`
+
+> 🚨 **引擎已切到 v6.10.1**（`/opt/data/ppt-master-repo/v6.10.1/`）。上游把旧的七个布局全删了，
+> 已迁进新版 **`templates/local/layouts/`** 本地库（git-ignored，36 页全部通过
+> `svg_quality_checker.py`），**布局名照旧用这七个，不用改口**。
+> v6 另自带九个按用途分的布局（`presentation_core`、`presentation_core_43`、`report_core`、
+> `story_vertical`、`editorial_bleed`、`moments_square`、`xiaohongshu_post`…）在 `templates/layouts/`，
+> 需要时可补充选用。
+> 旧版 v2.11.0 原封留在 `ppt-master-repo/ppt-master-main/`，备份包与回退步骤见
+> `references/engine-version-sync.md`。引擎在 `skills/` 之外，**不随 skill 备份**，换机器会整体缺失。
 - **品牌预设**：`中国电建`、`中汽研`、`anthropic`、`google`
 - 用户没指定且是内部汇报 → 推荐 `数智公司`，但要问一句确认
 
@@ -154,9 +163,9 @@ D2.lead(sl, TX + 0.02, y, TW - 0.04, 0.50, [
 | 用户给了什么 | 管线 | 契约 |
 |---|---|---|
 | 源材料（PDF/DOCX/MD/URL）＋ 要 pptx | **A 主流程** | 逐页手写 SVG → 导出原生 DrawingML |
-| raw `.pptx` 模板 ＋ 新材料 | **B 套模板** | 基于母版生成，或 `template-fill` 克隆源页改字；**不走 SVG** |
+| raw `.pptx` 模板 ＋ 新材料 | **B 套模板 → 走 Edit Native** | v6 起没有独立的「套模板」管线了：`pptx_to_svg --roundtrip` 导入 → 换字换内容 → `svg_to_pptx --roundtrip` 导出；**未改的页 `rebuilt=0` 原样回写**，品牌母版不动 |
 | 已有 `.pptx` ＋「美化／重排／内容别动」 | **C beautify** | 严格 1:1：页数、页序、**逐字冻结**，只重做版式 |
-| 成品加备注/配音/自动播放/切换 | **D native-enhance** | 不动内容与版式 |
+| 成品加备注/配音/自动播放/切换 | **D → 并入 Edit Native** | 同一个工作区里放 `notes/`、`audio/`、`-t` 切换；**可见页零改动（`rebuilt=0`）** |
 | 只有主题无材料 | `topic-research` → 再进 A | |
 | 要改页数/合并/拆分/换故事线 | **A 主流程** | 动了页数就绝不是 beautify |
 
@@ -289,8 +298,8 @@ SVG 里用 `font-family="微软雅黑"`，导出后 PowerPoint 正确显示。
 ## 六、命令速查
 
 ```bash
-S=/opt/data/ppt-master-repo/ppt-master-main/skills/ppt-master/scripts
-SKILL_DIR=/opt/data/ppt-master-repo/ppt-master-main/skills/ppt-master
+S=/opt/data/ppt-master-repo/v6.10.1/skills/ppt-master/scripts
+SKILL_DIR=/opt/data/ppt-master-repo/v6.10.1/skills/ppt-master
 
 python3 $S/pptx_intake.py <tpl.pptx> -o <proj>/analysis
 python3 $S/beautify_identity.py <src.pptx>
@@ -303,6 +312,27 @@ python3 $S/finalize_svg.py <proj>
 python3 $S/svg_to_pptx.py <proj>
 python3 $S/image_gen.py --manifest <proj>
 python3 $S/image_search.py <query>
+
+# ── 管线 B / D：改原生 pptx（Edit Native，带回写校验）──────────────
+# 1) 导入：源 pptx → 可编辑 SVG 工作区（母版/布局/继承全部回读）
+python3 $S/pptx_to_svg.py "<src.pptx>" -o "projects/<slug>_<YYYYMMDD>" \
+    --inheritance-mode both --roundtrip
+# 2) 改内容：workdir/authoring-svg-flat/*.svg，或只写 notes/<stem>.md
+# 3) 质检（roundtrip 模式，不是普通模式）
+python3 $S/svg_quality_checker.py "<proj>" --roundtrip --json
+# 4) 导出：receipt 里 rebuilt 必须对得上你改了几页
+python3 $S/svg_to_pptx.py "<proj>" --roundtrip
+#    └ 切换：+ -t fade [--transition-duration 1.5]
+#    └ 配音：+ --recorded-narration audio --use-narration-timings
+#    └ 原生图表/表格改过数据：+ --native-charts-and-tables
+#    └ 只交付不换内容：rebuilt 必须是 0
+# 5) 交付校验
+python3 $S/pptx_delivery_check.py "<导出的.pptx>"
+python3 $S/source_to_md/ppt_to_md.py "<导出的.pptx>" -o "<proj>/validation/readback.md"
+
+# 配音（先写完 notes/<stem>.md，**每页都要有**，缺页直接报错）
+python3 $S/notes_to_audio.py "<proj>" --provider edge --voice zh-CN-XiaoxiaoNeural
+#    └ edge 免费无需 key；另有 qwen(百炼)、minimax、elevenlabs、cosyvoice、openai
 
 # 已有 pptx 的预览（beautify / 审阅，不依赖 soffice）
 /opt/data/.venv/bin/python3 /opt/data/skills/creative/ppt/scripts/pptx_preview.py \
@@ -320,7 +350,7 @@ python3 /opt/data/skills/creative/ppt/scripts/pptx_postfix.py <out.pptx> \
 ```bash
 /opt/data/.venv/bin/python3 -c "import pptx,PIL,fitz,lxml;print('ok')"
 /opt/data/.venv/bin/python3 -c "import cairosvg;print('cairosvg',cairosvg.__version__)"
-/opt/data/.venv/bin/python3 -c "import sys;sys.path.insert(0,'$SKILL_DIR/scripts');from svg_to_pptx import pptx_media;print(pptx_media.PNG_RENDERER)"
+/opt/data/.venv/bin/python3 -c "import sys;sys.path.insert(0,'$SKILL_DIR/scripts');from svg_to_pptx.pptx_package import media;print(media.PNG_RENDERER)"   # 须输出 cairosvg
 fc-list :lang=zh family | head    # 应有 Noto Sans SC
 ```
 
@@ -355,6 +385,7 @@ fc-list :lang=zh family | head    # 应有 Noto Sans SC
 | `scripts/pptx_audit.py` | **成品审阅探针**：递归 dump 每页文字＋坐标、跨页找重复整段（复制粘贴事故）、扫占位符/重复标点/半角/新旧术语、列各页「N 项」汇总供加总核对 |
 | `scripts/pptx_measure_design.py` | **设计语言测量器**：色值频次、字体字号分布、逐元素真实坐标（含 GROUP 变换）、PICTURE 数、实心填充面积占比 |
 | `scripts/svgicon.py` | **矢量图标 → 原生形状**：`add_icon(sl, x, y, size, name, color, lib='phosphor')` |
+| `scripts/annotate_bounds.py` | **布局迁移工具**：给旧版布局 SVG 补 v6 要求的 `data-pptx-bounds`（根级 g 子画布声明）。只在换引擎/迁布局时用，步骤见 `references/engine-version-sync.md` §5 |
 | `scripts/pptx_postfix.py` | 导出后处理：统一 latin/ea/cs 字体、补品牌 logo、递归校验组内文本/越界/色板 |
 | `references/design-baseline.md` | **语料定位（花卷=参考/人工=素材）+ 21 页实测表 + 门禁 3 条硬判定及其依据 + 阈值定错的教训 + 5 个脚本 bug + P2 构造拆解 + 配色体系** |
 | `/opt/data/scripts/build_ref_corpus.py` | 参考素材库建档：`add <文件> <短名> human\|ai "说明"` → 归档到 `.ppt-specs/ref-corpus/` 并生成逐页量化 INDEX |
@@ -369,3 +400,4 @@ fc-list :lang=zh family | head    # 应有 Noto Sans SC
 | `references/design-language-extraction.md` | **参考稿有效性判定（区分��品 vs 素材拼稿）+ 从参考成品测出设计语言：测量手法、四栏同口径对比、三层结构、功能性图元判据** |
 | `references/pptx-tables-and-images.md` | 原生表格原位重做、合并单元格、长表跨页、WMF/EMF 抢救、位图架构图重建 |
 | `references/reference-image-redraw.md` | 按参考图重做一页：只取样式不取文字、双向核对、靠线 vs 靠块承重 |
+| `references/engine-version-sync.md` | **引擎版本核查与迁移**：怎么查上游更新（别下 ZIP）、已知的七布局删除与三脚本删除、双版本并存迁移步骤 |
