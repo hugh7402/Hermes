@@ -13,6 +13,37 @@ requires-skills: [pikpak-webdav-manager]
 
 ## 五个致命坑（不踩才能做对）
 
+### 0️⃣ `rclone rmdir` 会真的删掉用户原有的文件夹（2026-12-06 实测踩中）
+
+**WebDAV 的 rmdir 不区分“我刚建的空目录”和“用户建的目录”，名字对上就删，而且删到回收站。**
+当时的意图只是清理自己刚建的同名子目录，结果连带把用户 2026-08 建的根级文件夹一起删了。
+
+❌ 危险写法（父目录不要跟着 rmdir）：
+```bash
+rclone rmdir "pikpak:父目录/我刚建的子目录"
+rclone rmdir "pikpak:父目录"     # ← 这行会删掉用户原有的父目录
+```
+
+✅ 规矩：
+- **只删自己建的那一层，删之前先 `lsf` 看一眼父目录里还有没有别人建的东西**
+- 清理自己建的临时目录前，先确认它是不是本来就存在（建之前先 `lsd` 记录）
+- 真正需要删用户的东西时，先问，不要“顺手清”
+
+**删错了怎么救（回收站可原样恢复，不要重建空目录）：**
+
+```python
+# 1) token 过期先重登（复用现成脚本，别自己写）
+#    python3 /opt/data/skills/software-development/jav-auto-download/scripts/pikpak_relogin.py
+# 2) 在回收站里按名字找到它，用 untrash 移出
+filters = {"trashed": {"eq": True}, "phase": {"eq": "PHASE_TYPE_COMPLETE"}}
+r = await c.file_list(size=100, additional_filters=filters)
+hits = [f for f in r['files'] if f.get('kind') == 'drive#folder' and '短剧' in f['name']]
+await c.untrash([f['id'] for f in hits])   # 返回 task_id，是异步的
+```
+
+**验收**：untrash 返回的是 `task_id` 不是结果，等几秒再 `rclone lsd pikpak:` 看根目录，
+看到目标名字回来才算成功。`size=0` 说明回收站里那层是空文件夹，没丢内容。
+
 ### 1️⃣ 文件名重复 ≠ 内容重复（最危险）
 `1.mp4` 在 79 个不同剧集文件夹里各有一份，`第二集.mp4` 53 份 —— 它们是**不同短剧各自的第1/2集**。
 按文件名全局去重会删掉几十部不同剧。**必须用 `(文件名, 字节数)` 二元组判定重复**。
@@ -145,8 +176,7 @@ Pack From Shared/
 3. 删云端（`delete_to_trash`）
 4. **删完再扫一遍容器，把删空的剧集目录也删掉**（实测 308 个文件删完 → 27 个剧集目录变空）
 
-## 有用 API 速查
-```python
+## 有用 API 速查```python
 c.file_list(parent_id=pid, next_page_token=…)   # 分页列目录
 c.delete_to_trash(ids)                          # 进回收站（可恢复）
 c.delete_forever(ids)                           # 永久删（慎用）
