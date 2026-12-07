@@ -22,6 +22,15 @@ pages without LibreOffice.
 
 ## When to Use
 
+**This skill is the single home for Word / PowerPoint / Excel helpers.** If older
+single-format skills (`docx`, `xlsx`) are still present alongside it, they are
+redundant copies of the same `scripts/` — and this skill's copies are the newer
+ones: `docx_read.py` here flattens nested tables inside a cell and de-duplicates
+linked header/footer parts, and `xlsx_restructure.py` here rewrites whole-column /
+whole-row and structured (`Table1[[A:B]]`) references. **Patch the helpers here;
+do not fork edits back into the old copies**, or the two drift and a later reader
+picks the version with the bug.
+
 Pick the format, then read its reference with `skill_view` before working:
 
 | File | Reference | Typical asks |
@@ -29,9 +38,16 @@ Pick the format, then read its reference with `skill_view` before working:
 | `.docx` | `references/word.md` | reports, letters, contracts, `{{token}}` templates, tracked changes, comments |
 | `.pptx` | `references/powerpoint.md` | pitch decks, brand-template decks, chart refreshes, speaker notes, slide PNGs |
 | `.xlsx`, `.csv` | `references/excel.md` | styled multi-sheet workbooks, formulas, charts, CSV conversion, row/column restructures |
+| 中文公文 `.docx` | `references/cjk-gov-document.md` | 政府/企业公文、汇报材料、会议纪要——需黑体标题与仿宋_GB2312 正文 |
 
 Deeper notes: `references/revisions-and-comments.md` (Word review markup) and
 `references/restructuring.md` (Excel reference shifting).
+
+Chinese business-workbook workflows (all three are real recurring asks, not
+worked examples): `references/cross-table-name-join.md` (merging columns across
+two differently-shaped tables by name — diagnose and get a ruling before
+joining), `references/phased-work-plan.md` (指标表 → task plan across stages),
+`references/sheet-merge.md` (several similar sheets → one consolidated table).
 
 - Not for `.doc`/`.ppt`/`.xls`: convert first with
   `soffice --headless --convert-to docx|pptx|xlsx old-file` when LibreOffice is installed.
@@ -107,8 +123,24 @@ the skill directory. Author JSON specs with `write_file`; read results with
 | Edit | `docx_edit.py` | `pptx_edit.py` | `xlsx_edit.py`, `xlsx_restructure.py` |
 | Fill a template | `docx_template.py` | `pptx_from_template.py` | — |
 | Review / check | `docx_revisions.py`, `docx_comments.py`, `docx_validate.py` | `pptx_render.py` (slide PNGs) | `xlsx_recalc.py`, `xlsx_to_csv.py` |
+| Chinese document (CJK fonts) | `cn_docx.py` — **different spec schema**, see below | — | — |
 
 The per-format reference has the full flag table.
+
+### Chinese `.docx`: use `cn_docx.py`, not `docx_create.py`
+
+`docx_create.py` writes only `run.font.name`, which sets the Latin face; Chinese
+runs then fall back to the theme font, so a spec asking for 仿宋 opens in Word as
+宋体 — silently, no error. `cn_docx.py` writes `w:ascii`/`w:hAnsi`/`w:eastAsia`/
+`w:cs` together on every run, and also sets the Normal style and page-number
+field. Read `references/cjk-gov-document.md` for the per-role font assignment,
+page margins, markdown→spec mapping and the mandatory reverse-read check.
+
+`cn_docx.py` takes a **different spec schema** from `docx_create.py`: top-level
+`title` (a list), `subtitle`, `normal_font`, and a flat `blocks` list whose types
+are `h1` / `h2` / `p` / `table` only. Passing `heading` / `paragraph` (the
+`docx_create.py` vocabulary) raises `ValueError: unknown block type`, so build the
+spec for the helper you actually invoke.
 
 ## Procedure
 
@@ -146,6 +178,11 @@ so rather than approximating. For other sheets use
 - **Nothing computes fields or formulas.** Word TOC/page fields and Excel
   formulas are filled in by the office app on open (or by `xlsx_recalc.py`).
 - **Encoding.** Write specs as UTF-8; the helpers read UTF-8 explicitly.
+- **Verify CJK fonts from the package, not from the code.** After building a
+  Chinese document, read the zip back and count
+  `w:eastAsia="…"` occurrences — the expected faces must appear, and the
+  `w:eastAsia` and `w:ascii` tallies must match. Trusting the spec is how a
+  document ships in 宋体.
 - Format-specific traps are in each reference.
 
 ## Verification

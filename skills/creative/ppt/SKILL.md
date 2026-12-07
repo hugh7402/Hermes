@@ -354,6 +354,26 @@ python3 /opt/data/skills/creative/ppt/scripts/pptx_postfix.py <out.pptx> \
 fc-list :lang=zh family | head    # 应有 Noto Sans SC
 ```
 
+### 🚨 核到「参数」这一层，不能只核「装没装」
+
+本 skill 的命令横跨**三套独立版本**（ppt-master 引擎 / humanize-ppt / 本 skill 自建 scripts）。
+任何一套的参数变了，文档里的命令就**静默失效**——“装没装”全部通过，命令照样报错。
+
+| 核什么 | 怎么核 |
+|---|---|
+| ppt-master 版本与布局 | `cd /opt/data/ppt-master-repo/v6.10.1 && git describe --tags`；`ls skills/ppt-master/templates/local/layouts/` |
+| humanize-ppt 版本 | `git -C /opt/data/humanize-ppt describe --tags`，**须 ≥ v1.1.2**，否则没有 `--renderer ppt-master`（细节见 `references/pipeline-details.md` A2）|
+| 命令行参数还在不在 | `python3 <脚本> --help`，盯 `choices` 和位置参数——**不要照抄上游 README** |
+| 输出格式是不是真如文档所说 | 拿小样本真跑一次；`--json` 未必真是 JSON，`-o` 未必存在 |
+
+**写进本 skill 的每一条外部命令，都必须在当前装的版本上真跑过一次再落笔。**
+已经撞过四次：`--lang zh`（humanize-ppt 无此参数）、`--renderer ppt-master`（旧版无此取值）、
+`pptx_preview.py -o`（实际吃位置参数 `in.pptx outdir`）、`svg_quality_checker --json`（输出是人读格式）。
+四条都是“照着习惯写、没人跑过”。
+
+📖 用户问「其他 skill 是不是也有同样问题」「都检查一遍」时，走 `skill-dependency-audit`；
+它管的是克隆仓库 / 二进制 / PyPI 包三类依赖的漂移审计与升级纪律，本节只管本 skill 自己的命令能不能跑。
+
 ---
 
 ## 八、改完回写

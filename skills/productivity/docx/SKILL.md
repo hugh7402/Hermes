@@ -58,6 +58,13 @@ python scripts/docx_validate.py out.docx
 python scripts/cn_docx.py spec.json out.docx   # CJK / gov-document builder
 ```
 
+> **The sibling `microsoft-office` skill covers Word/PPT/Excel in one place and looks like
+> the better entry point when someone asks for “document editing” — for Chinese documents
+> it is not.** It ships the same `docx_*` scripts but has neither `cn_docx.py` nor
+> `references/cjk-gov-document.md`, so anything built through it silently falls back to
+> 宋体 for CJK text. For any Chinese official / government deliverable, use THIS skill
+> and drive it through `cn_docx.py`.
+
 ## Quick Reference
 
 | Task | Command |
@@ -190,13 +197,26 @@ cannot render PDFs, and layout fidelity requires a real renderer.
   Two more things that must be set alongside it: the **Normal style's** own
   `w:eastAsia` (else empty paragraphs and table defaults still fall back), and
   `run.font.size` explicitly — CJK faces have no useful default size.
-  Verify by reading the package back, not by trusting the code:
-  `grep -o 'w:eastAsia="[^"]*"' word/document.xml | sort | uniq -c` should show
-  the face you asked for.
+  Verify by reading the package back, not by trusting the code — count the attribute
+  straight out of the zip, which needs no external `unzip` binary:
+  ```python
+  import zipfile, re, collections
+  xml = zipfile.ZipFile('out.docx').read('word/document.xml').decode('utf-8')
+  print(collections.Counter(re.findall(r'w:eastAsia="([^"]*)"', xml)))
+  ```
+  Every face you asked for must show up there. A CJK deliverable that opens as 宋体
+  is missing this attribute, and nothing in the pipeline will have complained.
   For the full Chinese government-document workflow (per-role font
   assignment 黑体/仿宋_GB2312/楷体_GB2312, page margins, markdown→spec mapping,
   the table `cell_font` mismatch, and reverse-read verification), see
   `references/cjk-gov-document.md`.
+- **`cn_docx.py` has its own spec schema — it is NOT `docx_create.py`'s.** The CJK
+  builder wants a top-level `title` (list of centred lines) plus `blocks` of
+  `h1` / `h2` / `p` / `table`. Feed it `docx_create.py`'s `heading` / `paragraph`
+  block names and it dies with `ValueError: unknown block type: 'heading'`.
+  Read the docstring at the top of the specific script you are about to call before
+  writing a spec — the two builders are not interchangeable, and the shared filename
+  prefix makes them look like they are.
 - **Filling a sparse template: clone the heading paragraph, insert after it.**
   `new = copy.deepcopy(anchor._p)`, `anchor._p.addnext(new)`, then drop all runs of the
   clone and `add_run(text)` — the clone carries the paragraph properties and you only

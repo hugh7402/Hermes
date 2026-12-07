@@ -424,13 +424,20 @@ BONY-221 实测：搜索结果 `/v/Bz50yM` 确实是 BONY-221（标题、演员 
 | EBWH-377-C | 「因为她将会活动身体嘛」「刚洗完澡」「呀 快感上来了」 |
 | IPZZ-927-C | 「好美味」「哪根肉棒再好」「开心就好啦」 |
 | IPZZ-935-C | 「走吧 让你高潮 下面 不行」「好棒 好棒」 |
-| KTB-124-UC | 「那你现在把这份资料 重新做一下吧」「四十了」 |
+| KTB-124-UC | 「那你今天把这份资料 重新做一下吧」「四十了」 |
+| PPPE-368-C | 首轮 8 帧仅 6000s 命中「已经湿了」；±200s 加密后 6600s 再命中「不要不要啊」→ 两处独立命中才定案 |
 
 **已实测确认无中文对白（需外挂）**：
 | 番号 | 抽帧结果 |
 |---|---|
 | SNOS-347-C | 10 帧仅 1 帧有「广西 何妹」（人名标注，非对白），其余全空 |
 | DV-1126-C | 10 帧底部带 + 4 格整帧全无对白 |
+| ATID-491-C | 8 帧多帧清晰读到**日文**人「やめて」「いや」「やめて」+ 过场字「数週間後」→ `-C` 不成立，走外挂 |
+
+**字幕质量的上限参考：不是所有 JAV 外挂字幕都是机翻垃圾。** 同一批里实测 SORA-660 拿到
+**3,821 汉字 / 重复率 10.0% / 时间轴尾点 119 分（占 127 分钟的 94.2%）**——三项全过且重复率远低于
+55% 门槛。所以判到「重复率 10%」这个量级就该直接配上，不要因为 IPX-090、ATID-491 那几次的
+62–68% 就默认所有番号都要报给用户拍板；**只有不达标的才需要摆证据让他选**。
 
 **教训：不要因为文件名有 `-C` 就往外来一份。** `-C` 只是上传者的标注，不保证真烧了中文字幕；
 但一旦验出真有，就不要再叠外挂。两个方向都错过（SNOS-347-C 曾误以为有、EBWH-377-C 曾误以为没）。
@@ -1372,7 +1379,21 @@ sleep 1
 
 **收尾四步（每单必跑，顺序不能换）**：
 
-1. **字节校验**：本地 `stat -c %s` 对比 `rclone size pikpak:/Inbox-JAV --json` 的 `bytes`，**必须完全相等**（别用 GB 两位小数比，会掩盖差异）。
+1. **字节校验：必须逐文件比，绝不能比目录总量。** `rclone size pikpak:/Inbox-JAV` 返回的是**整个目录**的 `bytes`
+   （云端长期存着十几个片子、上百 GB），拿它跟单个文件的 `stat -c %s` 比永远不相等，也验不出「到底哪一条下残了」。
+   按文件名取云端 `Size` 逐条对比：
+   ```python
+   import json, subprocess, pathlib
+   d = pathlib.Path('/opt/data/PikPak/Inbox-JAV')
+   cloud = {it['Name']: it['Size'] for it in json.loads(subprocess.run(
+       ['/opt/data/bin/rclone', 'lsjson', 'pikpak:/Inbox-JAV', '--files-only'],
+       capture_output=True, text=True, timeout=180).stdout or '[]')}
+   for f in d.glob('*.mp4'):
+       cb = cloud.get(f.name)
+       print(f.name[:40], '✅' if cb == f.stat().st_size else f'❌ 云端={cb} 本地={f.stat().st_size}')
+   ```
+   **必须完全相等**（别用 GB 两位小数比，会掩盖差异）。取到 `None` 说明云端没有同名文件——多半是名字在两边
+   不完全一致（空格/全半角），或云端源已被删，别当成「校验通过」。
 2. **ffprobe**：`-show_entries format=duration,bit_rate` + `stream=codec_type,codec_name,width,height`，输出时长正常且无 `moov atom not found` 才算完整；
    顺手记下 `hevc`/`h264`（hevc 在老盒子/电视上可能卡，必要时提一句可转 H.264）。
 3. **字幕改同名**：`<视频 stem>.srt`，用 Python `pathlib` 改（`awk '{print $NF}'` 会毁掉带空格的名字）。

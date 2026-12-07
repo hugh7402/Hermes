@@ -553,7 +553,7 @@ secrets:
 paste_collapse_threshold: 5
 paste_collapse_threshold_fallback: 5
 paste_collapse_char_threshold: 2000
-_config_version: 54
+_config_version: 56
 weixin:
   extra:
     rate_limit_circuit_threshold: 3
@@ -614,6 +614,7 @@ plugins:
     - homeassistant
     - security-guidance
     - web/doubao
+    - weixin
   disabled: []
 known_plugin_toolsets:
   cli:
@@ -630,6 +631,7 @@ _left_core_scoped:
   - homeassistant
 _left_core_installed:
   - homeassistant
+  - weixin
 telemetry:
   shared_metrics:
     enabled: false

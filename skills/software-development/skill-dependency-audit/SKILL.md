@@ -1,12 +1,12 @@
 ---
 name: skill-dependency-audit
-description: Use when 排查 skill 的外部依赖是否静默落后或与文档参数不符。
-version: 1.0.0
+description: Use when 审计 skill 依赖漂移，或合并/归档重复 skill 前查断链。
+version: 1.1.0
 author: Emma
 created_by: agent
 license: MIT
-tags: [依赖审计, 版本漂移, 外部仓库, 升级, skill维护, 二进制, PyPI]
-trigger: 用户说「检查一下有没有没升级的」「这些 skill 是不是都最新」「依赖是不是过期了」「都检查一遍」「帮我看看其他 skill 有没有同样情况」，或某个 skill 的命令突然报参数错误、报 command not found 时加载
+tags: [依赖审计, 版本漂移, 外部仓库, 升级, skill维护, 二进制, PyPI, 合并, 去重]
+trigger: 用户说「检查一下有没有没升级的」「这些 skill 是不是都最新」「依赖是不是过期了」「都检查一遍」「帮我看看其他 skill 有没有同样情况」；或某个 skill 的命令突然报参数错误、报 command not found；或用户要求把几个重叠的 skill 合并成一个、或归档掉某个 skill 时加载
 metadata:
   hermes:
     tags: [依赖审计, 版本漂移, 外部仓库, 升级, skill维护, 二进制, PyPI]
@@ -188,7 +188,61 @@ python3 <脚本> --help | grep -A2 '\-\-<关键参数>'
 
 ---
 
-## 七、升级纪律
+## 七、合并或归档重复 skill 前的三项核查
+
+用户说「这几个 skill 合并成一个」「把 XX 归档」时，**先跑完这三项再动文件**。
+三项目的是同一件事：确保合并不丢能力、归档不断下游。
+
+### ① 同名脚本 hash 对比——决定以谁为底座
+
+两个重叠的 skill 常带着**同名但不同内容**的脚本：
+
+```bash
+cd /opt/data/skills/<分类>
+ALL=$(ls A/scripts/*.py B/scripts/*.py C/scripts/*.py 2>/dev/null | xargs -n1 basename | sort -u)
+for f in $ALL; do
+  u=$(md5sum {A,B,C}/scripts/$f 2>/dev/null | cut -d' ' -f1 | sort -u | wc -l)
+  [ "$u" -gt 1 ] && echo "⚠️ $f 内容不同（需要 diff 定去留）"
+done
+```
+
+内容不同的，`diff` 看差在哪，以**能力更强、修得更晚的那份**为底座——不要按目录名、
+也不要想当然按版本号猜。实测两个同名 docx 读取器，一份能处理单元格嵌套表格与去重页眉、
+另一份不能，差十几个新增函数；选错就是**静默降级**，跑起来不报错但结果变差。
+
+### ② 下游引用扫描——决定归档会断什么
+
+```bash
+cd /opt/data/skills
+grep -rln --include=SKILL.md \
+  -E "<分类>/<要归档的skill>|skill_view\(name='<skill>'|scripts/<脚本名前缀>" . \
+  2>/dev/null | grep -v "^./<要归档的路径>" | grep -v '^\.archive'
+```
+
+命中项就是**归档后必断的下游**。按名字引用和按脚本绝对路径引用的**都要改**，
+两种写法的路径不一样（`productivity/docx/scripts/x.py` vs `scripts/x.py`）。
+先改引用、再归档，顺序反了会得到一个中间态：下游全部指向不存在的路径。
+
+### ③ 独有能力清单——决定要搬什么
+
+对比两个 skill 的 `references/` 与 `scripts/` 目录清单，**逐项问“这一项在对方那里有没有对应物”**：
+
+| 情形 | 处理 |
+|---|---|
+| 独有脚本 / 独有参考文件 | **必须搬**，否则合并即丢能力 |
+| 同名但对方更弱 | 保留强的那份，不要把弱的也搬过去 |
+| 正文内容（SKILL.md 的说明段） | 先查对方的 `references/<format>.md` 是否已经覆盖；已覆盖就不必搬正文 |
+
+**最容易被漏掉的不是脚本，是参考文件。** 中文公文、行业业务规则这类“能力”常常一整块
+只存在于某个 `references/*.md` 里，脚本目录看起来一样，合并完发现这类能力没了。
+
+### 三个不能省的收尾
+
+- 归档不是删除：移进 `.archive/`，路径可查、日后可恢复。
+- 合并后把新的 SKILL.md 跑一遍端到端，**不只看“能加载”**。
+- 向用户说清**代价**：合并成单一入口后，往往不能只取其中一块能力直用而不带入入口里的规矩。
+
+## 八、升级纪律
 
 - **先备份再动**：仓库 tar 包 + 清单哈希 + 一份写清恢复命令的快照，三者一起留。
 - **把回退清单写进 git 跟踪的目录。** 写在 `backups/` 里没用——那目录被 `.gitignore` 忽略，
@@ -215,7 +269,7 @@ python3 <脚本> --help | grep -A2 '\-\-<关键参数>'
 
 ---
 
-## 八、陷阱
+## 九、陷阱
 
 1. **「0 引用」不等于可删。** 它可能是另一个依赖的**运行时**依赖（比如某工具脚本头部写死了
    支持的可选 renderer，而那个 renderer 正是另一个克隆目录）。删之前查一层间接引用。

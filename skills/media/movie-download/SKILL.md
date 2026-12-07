@@ -480,6 +480,8 @@ curl -sL --proxy http://127.0.0.1:10808 -A "Mozilla/5.0" \
 
 **普通电影**：下载完成后**必须改名**为 `中文片名.英文片名.年份.扩展名`（如 `致命黑兰.Colombiana.2011.mkv`、`应召女王.Madame.Claude.2021.mkv`、`池畔谋杀案.Swimming.Pool.2003.mkv`），存 **`/opt/data/Movie/`**（电影独立目录，与番号分开）。
 **剧集（多集）**：建子目录 `Movie/剧名第一季(年份)/`，集数文件保留原名（如 `Stranger.Things.S01E01.1080p.BluRay.x264-SHORTBREHD.mkv`），字幕同目录。
+**没有季概念的单季剧 / 短剧**：目录 `Movie/剧名(年份)/`，文件 `剧名-第NN集.mp4`（集号两位补零，便于播放器排序）。
+目录名里的年份按**实际发行年**写，不要照搬文件名里压制组写的年份（见下「文件名里的年份不可信」）。
 
 **改名时必须剥掉压制站的广告前后缀**：`[最新电影www.xxx.com]`、`【更多高清影视请访问 www.xxx.com】`
 这类一律正则清掉（`re.sub(r'\[[^\]]*www\.[^\]]*\]', '', n)`、`re.sub(r'【[^】]*www\.[^】]*】', '', n)`），
@@ -542,6 +544,29 @@ uv pip install --python /opt/data/.venv/bin/python yt-dlp
 ```
 
 实战细节（含 47BT 与 B站两条路的分工、字幕模式）见 `references/streaming-exclusive-bilibili.md`。
+
+## 只有网页播放、没有磁链的站（HLS + AES-128）
+
+第三类源：既没有磁链、yt-dlp 也解析不了——**网页播放站**下发的是带 token 的 HLS 播放列表，
+分片 AES-128 加密。**不要往 PikPak 离线那条路上绕**（没有磁链可喂），直接在本地拼流。
+
+完整判据与实测数据见 `references/web-hls-site-download.md`，
+脚本 `scripts/hls_aes_download.py` 已封装「取片 → 解密 → 拼接 → 转封装 → 校验」。
+
+三条硬规矩：
+
+- **先判权限，再谈下载。** 锁住的集，播放接口直接回 **HTTP 402 / 0 字节**——这是服务端拦截，
+  不是前端遮罩，页面上看不出来。402 就是拿不到，如实告诉用户需要账号。
+  **不要尝试伪造 token、扒 key、逆解密绕过付费墙**；已确认可下的集照常下，锁住的单独列出来。
+- **ffmpeg 直接吃这类站的 m3u8 会静默卡死。** 症状是进程活着、不报错、不生成文件，
+  `/proc/<pid>/io` 的 `read_bytes`/`write_bytes` 全是 0。**同一批分片用 curl 逐片取是稳的。**
+  判据是「io 归零」而不是「慢」——慢就等，io 为 0 就换打法，别在 ffmpeg 上反复调参。
+- **交付校验只认两样**：`ffprobe` 总时长与站点标注对得上，以及每个分片字节数非零。
+  分片数 × 单片刻长 与总时长对不上就是漏片，别急着入库。
+
+**集数要自己数，不要信用户口述的集数。** 选集区的权限分布常是「首尾免费、中间全锁」，
+用户看到的集数往往只是他能点开的或他数到的那一段——以选集区总集数为准，
+把「共 N 集 / 免费哪几集 / 会员哪几集」摊开报给用户，别只报「下到了几个」。
 
 ### 🚨 rclone 远端路径必须带 `pikpak:` 前缀，漏了它 rclone 当本地目录找
 
@@ -606,6 +631,13 @@ ps -eo pid,cmd | awk '/[r]clone copy/ {print}'
 
 ## 踩坑记录
 
+- **🚫 PikPak 的 WebDAV 是只读的，本地文件写不上去**：`rclone copy <本地文件> pikpak:...` 会拿到
+  `413 Request Entity Too Large`（大文件）或 `unchunked simple update failed` + HTML 错误页（小文件，
+  100KB 也一样），偶发的 `DirMove MOVE call failed: 500` 是同一回事。pikpakapi 也没有 upload 方法
+  （只有 `offline_download` / `file_list` / `file_batch_move` 这一类）。
+  **所以本地成品（重封装、烧字幕、网页直下的片子）进不了云盘，云端内容只能靠离线下载产生。**
+  交付时就放本地，不要承诺「传回网盘」。这条会随 PikPak 改版变化——**下次要做上传前先用 100KB 小文件
+  试一次 PUT**，通了就说明它开了、照当时接口写；不通再按上面这条走。
 - **🔑 PikPak token 失效（`invalidate refresh token token index 3 not found`）→ 重新登录刷新（2026-09-15 黑钱胜地）**：`.pikpak_token.json` 里存有 `username`/`password`/`device_id`，直接重新 login 即可，不要以为账号被封：
   ```python
   old = json.load(open('/opt/data/.pikpak_token.json'))
@@ -715,3 +747,5 @@ ps -eo pid,cmd | awk '/[r]clone copy/ {print}'
 - `scripts/seedhub_fetch.py` — **SeedHub 抓取器（内嵌中字首选源）**：搜索 / 列版本 / 解析 base64 磁链 / 自动挑 4K 国英多音轨+简繁中字最优版。`search` `versions` `magnet` `best` 四个子命令
 - `scripts/pikpak_offline.py` — **PikPak 离线 + 递归完成判定 + 条目清单**：`<magnet> --expect 25.84` 提交并盯进度，`--peek <关键词>` 只看已有条目和内部文件（含广告文件标记）。递归两层统计真实字节，避开「顶层 size=0 恒判已完成」的坑。
 - `references/seedhub-scraping.md` — SeedHub 站点结构详解、版本命名解读、`seed_id` vs `pan_id` 判据、变形金刚全系列实战数据（含各片 movie_id 与已解析磁链）
+- `references/web-hls-site-download.md` — 只有网页播放、无磁链无 yt-dlp 的站：找 m3u8、判会员墙（402）、curl 取片 + openssl 解密 + 拼接转封装的完整流程
+- `scripts/hls_aes_download.py` — HLS(m3u8) 取片下载器：自动处理 AES-128 / 明片、相对地址、分片校验、转 mp4 + ffprobe 校验
