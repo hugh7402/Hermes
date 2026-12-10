@@ -6,7 +6,7 @@ author: Emma
 created_by: agent
 license: MIT
 tags: [依赖审计, 版本漂移, 外部仓库, 升级, skill维护, 二进制, PyPI, 合并, 去重]
-trigger: 用户说「检查一下有没有没升级的」「这些 skill 是不是都最新」「依赖是不是过期了」「都检查一遍」「帮我看看其他 skill 有没有同样情况」；或某个 skill 的命令突然报参数错误、报 command not found；或用户要求把几个重叠的 skill 合并成一个、或归档掉某个 skill 时加载
+trigger: 用户说「检查一下有没有没升级的」「这些 skill 是不是都最新」「依赖是不是过期了」「都检查一遍」「帮我看看其他 skill 有没有同样情况」；或用户问「我现在都有哪些 skill」「哪些 skill 我不常用 / 从没用过」「帮我把 skill 都检查一遍」要按使用频率盘点时；或某个 skill 的命令突然报参数错误、报 command not found；或用户要求把几个重叠的 skill 合并成一个、或归档掉某个 skill 时加载
 metadata:
   hermes:
     tags: [依赖审计, 版本漂移, 外部仓库, 升级, skill维护, 二进制, PyPI]
@@ -293,3 +293,61 @@ grep -rln --include=SKILL.md \
    exec /opt/data/.venv/bin/python3 -m <module> "$@"
    ```
    教训：命令报 import 错时不要急着 `pip install` 补包，先怀疑 PYTHONPATH。
+
+---
+
+## 十、使用频率审计：哪些 skill 从没被用过
+
+用户问「我都有哪些 skill」「哪些我不常用」时，**不要凭目录名或印象回答**，去会话库数真实加载次数，
+再用磁盘清单做差集。一条命令跑完：
+
+```bash
+env -u PYTHONPATH /opt/data/.venv/bin/python3 \
+  /opt/data/skills/software-development/skill-dependency-audit/scripts/skill_usage_audit.py \
+  --active /tmp/active_skills.txt --json /tmp/skill_usage.json
+```
+
+`--active` 是当前真正生效的 skill 名（每行一个），取自 `skills_list` 的返回，不是磁盘目录。
+
+**数据源与判据**：`/opt/data/state.db` 的 `messages` 表里，`skill_view` 的返回是
+`role='tool'` 且内容形如 `{"success": true, "name": "<skill>", ...}`——正则抓 `name` 就是一次真实加载；
+`timestamp` 是 **float epoch**（不是字符串），直接和字符串比会 `TypeError`。
+
+**必须报三组数字，缺一不可**：
+
+| 组 | 判据 | 处置建议 |
+|---|---|---|
+| 从未加载 | loads == 0 | 逐个看它是否被别的 skill 覆盖；被覆盖的删，独有能力留下 |
+| 极少用 | 1–3 次，**按最近使用日期排序** | 半年没碰的优先候选；有个别的留着当备用 |
+| 高频 | >15 次 | 不用管，但要确认它没变成单点（所有活都压在一两个 skill 上） |
+
+**「0 次」要区分是「没用」还是「该用没用」**：用户天天做这类事却 0 加载，说明流程没走 skill
+（例：天天整理云盘却从没加载云盘整理 skill），这种要**留下并修触达**，不是删。
+
+**磁盘目录数永远大于生效数**，差额是历史遗留（带时间戳的备份目录、插件技能、别的机器带来的）。
+这一份也要单独报，用户往往不知道它存在；它不占运行内存，但会让 library 变形。
+
+**先分辨差额落在哪儿，再谈删。** 差额通常不是散落在正常分类目录里，而是已经躺在
+`/opt/data/skills/.archive/` 与 `.archive/stale-builtins/` 下（加载器忽略点开头目录）。
+在报「N 个僵尸目录」之前先 `find /opt/data/skills -name SKILL.md` 看路径：路径里带 `.archive` 的属于
+**已归档残留**，处置只是删残留；落在 `skills/<分类>/<name>/` 的才是真档案要归档。
+把两者混为一谈会让报告失真，也会让「历史加载次数很高」的名字（如某些曾常用、后被并入别处的内容）
+看起来像要误删，实际上它早就不生效了。
+
+### 批量清理的执行纪律
+
+1. **数量以脚本输出为准，不用自然语言里的手写数字。** 报告里写的「A 类 14 个」很可能和清单
+   实际条数不符；先让脚本打印最终清单与计数，再照抄进回复。
+2. **双保险后再动文件**：`tar czf` 整包备份 + 移入回收目录（`/opt/data/.trash_skills_<日期>/`，
+   保留原相对路径），**不要 `rm -rf`**。用户改主意时能按原路径放回。
+3. **清理后必须复核**：`skills_list` 的 count 应等于「原生效数 − 删除数」，并对用户常用的
+   关键 skill（下载、代理、文档、PPT 等）逐个 `find` 确认目录还在。只报「删完了」不算验证。
+4. **顺带查一遍归档里有没有同名残留**（例如现行 skill 在用、`.archive/` 里还躺着一个旧副本），
+   这种不主动删，单独告诉用户。
+
+**已知漏计**：只有显式 `skill_view` 才留记录。若有按 `trigger`/关键词隐式注入内容的机制，
+那些加载不会出现在 `messages` 里，所以「0 次」可能是低估——报告里要写明这个口径，
+并顺手确认自动加载到底有没有实现（查加载器代码，不要假设）。
+
+**输出要能落地**：每个候选给一句「删 / 留 + 为什么」，再给一个分档的行动项（删 A 类 / 只删僵尸目录 /
+全清），删之前把清单给用户确认。不要只丢一张表。

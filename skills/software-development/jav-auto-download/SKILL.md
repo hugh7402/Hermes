@@ -104,16 +104,27 @@ QF.write_text(json.dumps(q, ensure_ascii=False, indent=2), encoding='utf-8')
 ## 开工前 30 秒自检（每次收到番号先跑，缺一项就会中途卡住）
 
 ```bash
-# ① 代理：javdb 必须经代理，直连多半不通
+# ① 代理：进程在跑 ≠ 节点能通。先验出口，**不要拿 javdb 探活**（配额只有 1–3 次）
 pgrep -f '[s]ing-box run' >/dev/null || bash /opt/data/proxy-skill/proxy.sh start
-curl -s -o /dev/null -w 'javdb %{http_code} %{size_download}B\n' -x http://127.0.0.1:10808 -m 25 \
-  -A "Mozilla/5.0" "https://javdb.com/search?q=<番号>&f=all"     # 期望 200 且 20KB+
+curl -s -o /dev/null -w 'google %{http_code}\n' -x http://127.0.0.1:10808 -m 15 \
+  https://www.google.com/generate_204          # 必须 204
+# 非 204 的三步判定（别一上来就 restart）：
+#   a) `bash /opt/data/proxy-skill/proxy.sh status` 若显示「出口 IP: 测试失败」
+#   b) 同时「国内站直连 200（curl --noproxy '*' https://www.baidu.com）但代理 000」
+#   c) 日志里 `open connection to www.google.com:443 using outbound/vless[...]: context deadline exceeded`
+# 三条同时成立 = **进程活着但当前节点已死**（可能死了好几天，不是刚坏）。修法是换节点而不是重启：
+#   timeout 240 bash /opt/data/proxy-skill/proxy_auto_switch.sh
+# 换完再用 google 204 复核；javdb 的首次请求就留给正式搜索。
 
 # ② 入库目录必须可写（历史上止血时 `chmod a-w` 锁过，忘了解开就会“下了但写不进本地”）
 stat -c '%A %n' /opt/data/PikPak/Inbox-JAV      # 期望 drwxr-xr-x；若是 dr-xr-xr-x → chmod u+w
 
 # ③ Token 与脚本
 ls -l /opt/data/.pikpak_token.json /opt/data/jav_manager.py
+# 顺手把 token 真跑一次（最容易半路崩在这里）：
+#   prep 类脚本崩溃在 `path_to_id` 且报 `invalid refresh token` = token 已吊销，**不是节点问题、不是磁链问题**。
+#   修法：先跑 scripts/pikpak_relogin.py，成功（它会自己用 path_to_id + file_list 做真验收）后
+#   **原样重提同一条**——离线提交是幂等的，不要换磁链、不要改 target、不要跳回搜索。
 ```
 
 汇报口径：选中磁链后要把 **番号 / 体积 / 标签（高清、字幕）/ 是否 `-C` 内嵌字幕** 一并说清；
@@ -713,6 +724,13 @@ detail_url = ('https://javdb.com' + vid) if vid.startswith('/v/') else f'https:/
 写进 `batch9_result.json`（结构是**列表**，每条含 `code` / `pick{btih,name,gb,files,why}` / `target`），
 再交给 `scripts/prep_from_btih.py`——它对 javdb 零请求，离线/清广告/改名全程不再受限流影响。
 实测：同一个 detail 页在 6 个节点上只有 2 个能抓通，改用两段式后一次成功。
+
+**选版这半边用 `scripts/pick_and_record.py <番号> "<target>"`，别每次手搭。** 它把「搜索 → 详情页 → 核对演員 →
+番号/-U/40位/<2GB 四道闸门 → 选最大（`-C` 且 ≥ 最大版 90% 优先）→ 追加进 `batch9_result.json`」串成一步，
+全程只烧 **2 次** javdb 请求（搜索 + 详情）；之后所有离线工作都由 `prep_from_btih.py` 接手、零 javdb 请求。
+连发多个番号时就按这个节奏串行跑：一个番号一次选版 → 一次 `prep_from_btih` → 再下一个。
+**`batch9_result.json` 里有几十条历史记录（含已下完的），追加一律用 Python 读-改-写 + 按 `code` 去重，绝不允许整文件覆盖**——
+覆盖一次就等于把老记录全清掉，而它们对应的云端文件还在，两份账就对不上了。
 
 **④ javdb 对机房 IP 限流极狠：每个 IP 只给 1–3 个请求，之后 403，约 20 分钟自动解封。**
 
@@ -1392,7 +1410,10 @@ sleep 1
        cb = cloud.get(f.name)
        print(f.name[:40], '✅' if cb == f.stat().st_size else f'❌ 云端={cb} 本地={f.stat().st_size}')
    ```
-   **必须完全相等**（别用 GB 两位小数比，会掩盖差异）。取到 `None` 说明云端没有同名文件——多半是名字在两边
+   **必须完全相等**（别用 GB 两位小数比，会掩盖差异）。**取清单统一用 `rclone lsjson`，
+   不要 `lsf --format ps` 再自己切分隔符**：`--format` 的字段顺序按字母排（`p`=path 在前、`s`=size 在后），
+   按「size;name」去拆会让整张清单解析成 0 条，脚本于是静默判「云端无此文件」跳过全部下载
+   （实测白跑一整轮、日志只有「云端视频 0 个」）。取到 `None` 说明云端没有同名文件——多半是名字在两边
    不完全一致（空格/全半角），或云端源已被删，别当成「校验通过」。
 2. **ffprobe**：`-show_entries format=duration,bit_rate` + `stream=codec_type,codec_name,width,height`，输出时长正常且无 `moov atom not found` 才算完整；
    顺手记下 `hevc`/`h264`（hevc 在老盒子/电视上可能卡，必要时提一句可转 H.264）。
@@ -1453,6 +1474,11 @@ ETA 更长，低内存机器也吃不消。实际执行的节奏：
   它的日志在 `/opt/data/.safe_media/pull_queue.log`，是判断“现在到底在干嘛”的第一现场。
 - `scripts/jav_inbox_watch.py [秒数]` — 删除监视器（见下方清空应急手册）。**长跑下载期间必须开着**。
 
+- `scripts/pull_selected.py <番号…>` — **用户只要指定的几部时用这个，别跑 `pull_queue_v2.py`。**
+  `pull_queue_v2.py` 是「整个云端目录都要同步」的语义，而云端常存十几部旧片；实测用户点名 2–6 部时，
+  必须走定向拉取。内部仍是「挑第一个缺失/大小不符的条目 → 单条 rclone → lsjson 字节比对 → sync + 20s 观察 →
+  finish_dl」，与下面 v2 的纪律完全一致，只是范围收窄到命令行给的番号。
+
 三个脚本都放 `/opt/data/.tmp_tests/` 下调用，起法统一：
 `export PATH=/opt/data/.venv/bin:$PATH && python3 /opt/data/.tmp_tests/<脚本> …`（裸 `python3`，venv 才有 pikpakapi）。
 
@@ -1492,8 +1518,13 @@ ETA 更长，低内存机器也吃不消。实际执行的节奏：
 - 脚本：`scripts/finish_dl.py <番号>`（单条收尾：字节比对 → ffprobe → 字幕按番号改名 → 删云端源 → 全库配对核对）
 - 脚本：`scripts/prep_dl.py <番号> "<完整新文件名>" [--any]`（云端准备全流程，含 `-C`≥90% 优选与版本标签自动插入；
   `--any` = 无 ≥2GB 片源时放宽下限取最大版，仍排除 `-U`/`-UC` 与 0 字节条目）
+- 脚本：`scripts/pick_and_record.py <番号> "<target>"`（**两段式的选版半边**：搜索→详情页→核对演員→四道闸门→选最大→
+  追加进 `batch9_result.json`；用 `jav_manager.get_magnets()` 取候选，不自己写 HTML 正则。需要放宽 <2GB 下限时先手工确认再改选版逻辑）
 - 脚本：`scripts/prep_from_btih.py <番号>`（**已选好版时用这个**：直接按 btih 提交离线，完全不碰 javdb，
   避开限流；读 `/opt/data/.tmp_tests/batch9_result.json` 里的 `pick.btih` 与 `target`）
+- 脚本：`scripts/pull_selected.py <番号…>`（**定向拉取：用户点名要哪几部时用它**。云端 Inbox-JAV 常存着
+  十几部旧片、上百 GB，`pull_queue_v2.py` 一跑就会连带把旧片同步下来；本脚本只处理点名的番号，
+  仍保持单条 rclone 串行 + 字节比对 + 20s FUSE 观察 + `finish_dl.py` 收尾，不删云端源）
 - 脚本：`scripts/pull_queue_v2.py [小时]`（**现行**串行队列：满速 + sync 复核 + 30min 云端保管期 + 10min 巡检补缺）
 - 脚本：`scripts/pull_queue.py [小时]`（旧版，已作废）
 - 脚本：`scripts/jav_inbox_watch.py [秒]`（删除监视器，长跑下载期间常驻，`.partial` 不记）
@@ -1810,6 +1841,13 @@ sheet.save('/tmp/subchk/sheet.png')
   **为什么不能自己拍板**：女优名一旦错就永久钉在文件名上，用户会逐字核对；而擅自换成“看起来对”的名字，
   跟擅自替换番号是同一类错误。**注意也别反过来做**——不要因为标题里有个人名就断言用户给错了（见 javdb ⑤）。
 - **🚨 严禁擅自替换用户给定的番号（2026-07-18 硬性纠正）**：用户说下载 `CAWB-001`，我擅自下载了 `CAWD-001`（视觉相近就"自动纠正"了）。这是严重错误，用户原话"怎么会出现这么低级的错误，以后严禁再犯"。规则：**用户给什么番号就搜什么番号，不做任何替换、猜测、近似匹配**。即使搜索结果第一个不是用户给的番号，也要找到完全匹配的那个。视觉相近的番号（CAWB/CAWD、SONE/SONE、START/STAR）尤其要逐字符核对。
+- **🚨 下载完成必须主动发一条完成消息（用户明令，适用于番号/动画/电影/剧集全部下载类任务）**：
+  用户原话「不管是谁番号还是动画片、电影、电视剧的下载，当我让你下载的内容下载完毕时，
+  请给我一个信息，提示我已经下载完成了」。所以**每一条真正落到本地并通过字节/ffprobe 校验的，
+  都要单独回一条完成通知**（番号 / 体积 / 精确字节数 / 时长 / 码率 / 字幕情况），
+  不要等用户来问，也不要只把结果留在后台日志里；批量时按条报，别只丢一句「全部完成」。
+  失败或缺失项（如某番号全网无字幕）在同一条消息里说清，不要混在成功项里含糊带过。
+
 - **主动汇报**：任何失败（javdb 403、PikPak 错误、字幕下载失败）必须**立即主动告知用户**，不等用户来问。遇到异常、阻塞或不确定的情况第一时间汇报，不自己默默跳过。
 - **禁止无码破解版（-U）**：`-U`（非 `-UC`）或无码破解标注的磁链一律不选。如果 `jav_manager.py` 自动选了 `-U` 版，需手动删除 PikPak 文件，回 javdb 选纯 `-C` 或裸磁链版
 - **单文件 + 干净文件名**：不下载包含广告/HTML 的文件夹，自动只选视频文件；最终结果必须是**根目录单文件，不留文件夹**（用 batchMove 移出视频 + 删空文件夹）；视频文件名重命名为 `番号-C.mp4` 格式（保留 `-C` 后缀），去掉广告前缀（如 `489155.com@`）

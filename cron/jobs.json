@@ -20,15 +20,15 @@
       "schedule_display": "0 8 * * *",
       "repeat": {
         "times": null,
-        "completed": 184
+        "completed": 187
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-06-16T21:38:59.096552+08:00",
-      "next_run_at": "2026-12-08T08:00:00+08:00",
-      "last_run_at": "2026-12-07T08:02:18.462895+08:00",
+      "next_run_at": "2026-12-11T08:00:00+08:00",
+      "last_run_at": "2026-12-10T08:03:02.682861+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -48,15 +48,16 @@
       "fire_claim": null,
       "failure_streak": 0,
       "last_dispatch": {
-        "scheduled_at": "2026-12-07T08:00:00+08:00",
-        "dispatched_at": "2026-12-07T08:00:36.904922+08:00",
-        "lateness_seconds": 36.9,
+        "scheduled_at": "2026-12-10T08:00:00+08:00",
+        "dispatched_at": "2026-12-10T08:00:38.493459+08:00",
+        "lateness_seconds": 38.5,
         "kind": "on_time"
       },
       "canonical_completions": [
-        "8c4fe35b3b6749628b4e9d366b25609d"
+        "c0c6f20d2bba4f55a982431a1f6c3541"
       ],
-      "last_delivery_reached_none": null
+      "last_delivery_reached_none": null,
+      "last_run_silent": false
     },
     {
       "id": "f1e56e8511d3",
@@ -135,15 +136,15 @@
       "schedule_display": "5 12 * * *",
       "repeat": {
         "times": null,
-        "completed": 174
+        "completed": 177
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-06-18T22:31:48.412387+08:00",
-      "next_run_at": "2026-12-08T12:05:00+08:00",
-      "last_run_at": "2026-12-07T12:06:02.422992+08:00",
+      "next_run_at": "2026-12-11T12:05:00+08:00",
+      "last_run_at": "2026-12-10T12:06:04.001046+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -163,15 +164,16 @@
       "fire_claim": null,
       "failure_streak": 0,
       "last_dispatch": {
-        "scheduled_at": "2026-12-07T12:05:00+08:00",
-        "dispatched_at": "2026-12-07T12:05:36.902410+08:00",
-        "lateness_seconds": 36.9,
+        "scheduled_at": "2026-12-10T12:05:00+08:00",
+        "dispatched_at": "2026-12-10T12:05:38.435274+08:00",
+        "lateness_seconds": 38.4,
         "kind": "on_time"
       },
       "canonical_completions": [
-        "ea1c6d821a9f4fa0bb7cada22b8746bb"
+        "dfd495b1da4644d1afe38f5ec1b85e57"
       ],
-      "last_delivery_reached_none": null
+      "last_delivery_reached_none": null,
+      "last_run_silent": false
     },
     {
       "id": "738a78285a03",
@@ -195,15 +197,15 @@
       "schedule_display": "5 18 * * 1,4",
       "repeat": {
         "times": null,
-        "completed": 41
+        "completed": 42
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-07-29T11:24:16.842788+08:00",
-      "next_run_at": "2026-12-10T18:05:00+08:00",
-      "last_run_at": "2026-12-03T18:06:15.926959+08:00",
+      "next_run_at": "2026-12-14T18:05:00+08:00",
+      "last_run_at": "2026-12-07T18:05:48.689288+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -220,14 +222,14 @@
       ],
       "workdir": "/opt/data",
       "fire_claim": {
-        "at": "2026-12-07T18:05:36.989071+08:00",
-        "by": "hermes:372:5ff9d3941a8a4ec292911bce0851e0fa"
+        "at": "2026-12-10T18:05:38.550937+08:00",
+        "by": "hermes:188:648cc29562fa44a48b1a03689da5b2d3"
       },
       "failure_streak": 0,
       "last_dispatch": {
-        "scheduled_at": "2026-12-07T18:05:00+08:00",
-        "dispatched_at": "2026-12-07T18:05:36.914531+08:00",
-        "lateness_seconds": 36.9,
+        "scheduled_at": "2026-12-10T18:05:00+08:00",
+        "dispatched_at": "2026-12-10T18:05:38.438574+08:00",
+        "lateness_seconds": 38.4,
         "kind": "on_time"
       },
       "last_failure": {
@@ -260,15 +262,15 @@
       "schedule_display": "*/30 * * * *",
       "repeat": {
         "times": null,
-        "completed": 3605
+        "completed": 3749
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-09-23T08:19:40.068078+08:00",
-      "next_run_at": "2026-12-07T18:30:00+08:00",
-      "last_run_at": "2026-12-07T18:00:37.879845+08:00",
+      "next_run_at": "2026-12-10T18:30:00+08:00",
+      "last_run_at": "2026-12-10T18:00:40.987529+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -279,71 +281,12 @@
       "workdir": null,
       "fire_claim": null,
       "last_dispatch": {
-        "scheduled_at": "2026-12-07T18:00:00+08:00",
-        "dispatched_at": "2026-12-07T18:00:36.904315+08:00",
-        "lateness_seconds": 36.9,
-        "kind": "on_time"
-      }
-    },
-    {
-      "id": "f563f014edc0",
-      "name": "黄金每日简报",
-      "prompt": "黄金每日简报（脚本直出，无需 LLM）",
-      "skills": [],
-      "skill": null,
-      "model": null,
-      "provider": null,
-      "base_url": null,
-      "script": "gold_brief.py",
-      "no_agent": true,
-      "monitor_script": null,
-      "monitor_url": null,
-      "monitor_state": null,
-      "context_from": null,
-      "schedule": {
-        "kind": "cron",
-        "expr": "45 13 * * *",
-        "display": "45 13 * * *"
-      },
-      "schedule_display": "45 13 * * *",
-      "repeat": {
-        "times": null,
-        "completed": 14
-      },
-      "enabled": true,
-      "state": "scheduled",
-      "paused_at": null,
-      "paused_reason": null,
-      "created_at": "2026-11-23T15:43:48.635237+08:00",
-      "next_run_at": "2026-12-08T13:45:00+08:00",
-      "last_run_at": "2026-12-07T13:45:38.200411+08:00",
-      "last_status": "ok",
-      "last_error": null,
-      "last_delivery_error": null,
-      "last_delivery_unverified": null,
-      "last_failure": null,
-      "failure_streak": 0,
-      "deliver": "origin",
-      "origin": {
-        "platform": "weixin",
-        "chat_id": "o9cq807-R1vQ2rE1tVqRjIack5QA@im.wechat",
-        "chat_name": null,
-        "thread_id": null,
-        "user_id": "o9cq807-R1vQ2rE1tVqRjIack5QA@im.wechat",
-        "scope_id": null
-      },
-      "enabled_toolsets": [],
-      "workdir": null,
-      "timezone": "Asia/Shanghai",
-      "wrap_response": false,
-      "fire_claim": null,
-      "last_dispatch": {
-        "scheduled_at": "2026-12-07T13:45:00+08:00",
-        "dispatched_at": "2026-12-07T13:45:36.908457+08:00",
-        "lateness_seconds": 36.9,
+        "scheduled_at": "2026-12-10T18:00:00+08:00",
+        "dispatched_at": "2026-12-10T18:00:38.444129+08:00",
+        "lateness_seconds": 38.4,
         "kind": "on_time"
       },
-      "last_delivery_reached_none": null
+      "last_run_silent": true
     },
     {
       "id": "7b542815f5a8",
@@ -368,15 +311,15 @@
       "schedule_display": "*/30 8-23 * * *",
       "repeat": {
         "times": null,
-        "completed": 231
+        "completed": 327
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-11-30T14:10:29.598528+08:00",
-      "next_run_at": "2026-12-07T18:30:00+08:00",
-      "last_run_at": "2026-12-07T18:00:37.243552+08:00",
+      "next_run_at": "2026-12-10T18:30:00+08:00",
+      "last_run_at": "2026-12-10T18:00:38.795258+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -396,12 +339,73 @@
       "workdir": null,
       "fire_claim": null,
       "last_dispatch": {
-        "scheduled_at": "2026-12-07T18:00:00+08:00",
-        "dispatched_at": "2026-12-07T18:00:36.904315+08:00",
-        "lateness_seconds": 36.9,
+        "scheduled_at": "2026-12-10T18:00:00+08:00",
+        "dispatched_at": "2026-12-10T18:00:38.444129+08:00",
+        "lateness_seconds": 38.4,
+        "kind": "on_time"
+      },
+      "last_run_silent": true
+    },
+    {
+      "id": "88f08a862f96",
+      "name": "黄金每日决策卡",
+      "prompt": "运行黄金决策卡脚本（no_agent，脚本 stdout 即投递内容）：/opt/data/scripts/gold_advice.py。逻辑走 gold-decision-gate skill 的四道门（G1价格站稳/G2资金同向/G3成本空间/G4宏观逆风），数据取上金所官网日线、新浪实时、美财政部TIPS，全部直连。",
+      "skills": [],
+      "skill": null,
+      "model": null,
+      "provider": null,
+      "base_url": null,
+      "script": "gold_advice.py",
+      "no_agent": true,
+      "monitor_script": null,
+      "monitor_url": null,
+      "monitor_state": null,
+      "context_from": null,
+      "schedule": {
+        "kind": "cron",
+        "expr": "15 12 * * 1-5",
+        "display": "15 12 * * 1-5"
+      },
+      "schedule_display": "15 12 * * 1-5",
+      "repeat": {
+        "times": null,
+        "completed": 1
+      },
+      "enabled": true,
+      "state": "scheduled",
+      "paused_at": null,
+      "paused_reason": null,
+      "created_at": "2026-12-09T15:55:46.087481+08:00",
+      "next_run_at": "2026-12-11T12:15:00+08:00",
+      "last_run_at": "2026-12-10T12:15:41.705931+08:00",
+      "last_status": "ok",
+      "last_error": null,
+      "last_delivery_error": null,
+      "last_delivery_unverified": null,
+      "last_failure": null,
+      "failure_streak": 0,
+      "deliver": "origin",
+      "origin": {
+        "platform": "weixin",
+        "chat_id": "o9cq807-R1vQ2rE1tVqRjIack5QA@im.wechat",
+        "chat_name": null,
+        "thread_id": null,
+        "user_id": "o9cq807-R1vQ2rE1tVqRjIack5QA@im.wechat",
+        "scope_id": null
+      },
+      "enabled_toolsets": null,
+      "workdir": null,
+      "catch_up": false,
+      "wrap_response": false,
+      "fire_claim": null,
+      "last_run_silent": false,
+      "last_dispatch": {
+        "scheduled_at": "2026-12-10T12:15:00+08:00",
+        "dispatched_at": "2026-12-10T12:15:38.434367+08:00",
+        "lateness_seconds": 38.4,
         "kind": "on_time"
       }
     }
   ],
-  "updated_at": "2026-12-07T18:05:36.990051+08:00"
+  "updated_at": "2026-12-10T18:05:38.552020+08:00"
 }

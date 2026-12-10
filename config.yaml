@@ -369,7 +369,6 @@ delegation:
   api_key: ''
   api_mode: ''
   inherit_mcp_toolsets: true
-  max_iterations: 250
   child_timeout_seconds: 600
   reasoning_effort: ''
   max_concurrent_children: 10
@@ -553,7 +552,7 @@ secrets:
 paste_collapse_threshold: 5
 paste_collapse_threshold_fallback: 5
 paste_collapse_char_threshold: 2000
-_config_version: 56
+_config_version: 57
 weixin:
   extra:
     rate_limit_circuit_threshold: 3
@@ -610,8 +609,11 @@ platform_toolsets:
 plugins:
   enabled:
     - disk-cleanup
+    - google
+    - hermes-mobile-app-connector
     - hindsight
     - homeassistant
+    - qqbot
     - security-guidance
     - web/doubao
     - weixin
@@ -637,3 +639,11 @@ telemetry:
     enabled: false
     send: false
     offer_version: 2
+_default_plugins_installed:
+  - google
+  - hermes-mobile-app-connector
+  - qqbot
+webapp:
+  enabled: true
+  host: 0.0.0.0
+  port: 9119

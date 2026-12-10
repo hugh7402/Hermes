@@ -58,6 +58,15 @@ python scripts/docx_validate.py out.docx
 python scripts/cn_docx.py spec.json out.docx   # CJK / gov-document builder
 ```
 
+> **Invoke them as `env -u PYTHONPATH /opt/data/.venv/bin/python3 scripts/<helper>.py …`.**
+> This host exports a `PYTHONPATH` pointing at a python3.14 user site-packages that shadows
+> the venv's own packages — a bare `python3` dies at import time with
+> `ImportError: cannot import name 'etree' from 'lxml'` before any document work begins,
+> and the traceback points into the *user* directory, not the venv, which makes it look
+> like python-docx is broken. The same mechanism makes a bare `pip install` land in the
+> py3.14 user dir while the venv still cannot import the result — always install with
+> `<venv>/bin/python3 -m pip install <pkg>`.
+
 > **The sibling `microsoft-office` skill covers Word/PPT/Excel in one place and looks like
 > the better entry point when someone asks for “document editing” — for Chinese documents
 > it is not.** It ships the same `docx_*` scripts but has neither `cn_docx.py` nor
