@@ -18,16 +18,16 @@
     "archived_at": null,
     "created_at": "2026-09-16T00:34:15.238003+00:00",
     "created_by": null,
-    "last_patched_at": "2026-12-08T08:52:29.578010+00:00",
-    "last_reused_patch_generation": 4,
-    "last_used_at": "2026-12-08T09:28:58.129324+00:00",
-    "last_viewed_at": "2026-12-08T09:28:58.124716+00:00",
-    "patch_count": 4,
-    "patch_generation": 4,
+    "last_patched_at": "2026-12-14T05:39:53.787283+00:00",
+    "last_reused_patch_generation": 10,
+    "last_used_at": "2026-12-14T05:39:30.071677+00:00",
+    "last_viewed_at": "2026-12-14T05:39:30.064828+00:00",
+    "patch_count": 11,
+    "patch_generation": 11,
     "pinned": false,
     "state": "active",
-    "use_count": 13,
-    "view_count": 13
+    "use_count": 20,
+    "view_count": 20
   },
   "airtable": {
     "archived_at": null,
@@ -512,7 +512,7 @@
     "view_count": 3
   },
   "excel-driven-dashboard": {
-    "archived_at": null,
+    "archived_at": "2026-12-10T18:47:19.468766+00:00",
     "created_at": "2026-11-01T03:46:02.757467+00:00",
     "created_by": "agent",
     "first_seen_at": null,
@@ -523,7 +523,7 @@
     "patch_count": 25,
     "patch_generation": 25,
     "pinned": false,
-    "state": "stale",
+    "state": "archived",
     "use_count": 10,
     "view_count": 10
   },
@@ -685,16 +685,16 @@
     "created_at": "2026-12-09T03:06:15.210105+00:00",
     "created_by": "agent",
     "first_seen_at": null,
-    "last_patched_at": "2026-12-09T03:06:37.304742+00:00",
-    "last_reused_patch_generation": 2,
-    "last_used_at": "2026-12-09T03:08:03.550581+00:00",
-    "last_viewed_at": "2026-12-09T03:08:03.546603+00:00",
-    "patch_count": 2,
-    "patch_generation": 2,
+    "last_patched_at": "2026-12-13T14:45:47.602445+00:00",
+    "last_reused_patch_generation": 8,
+    "last_used_at": "2026-12-13T14:45:06.094311+00:00",
+    "last_viewed_at": "2026-12-13T14:45:06.090386+00:00",
+    "patch_count": 9,
+    "patch_generation": 9,
     "pinned": false,
     "state": "active",
-    "use_count": 2,
-    "view_count": 2
+    "use_count": 4,
+    "view_count": 4
   },
   "gov-material-rewrite": {
     "archived_at": null,
@@ -762,13 +762,13 @@
     "created_by": null,
     "last_patched_at": "2026-11-13T05:49:16.617487+00:00",
     "last_reused_patch_generation": 6,
-    "last_used_at": "2026-12-10T04:05:38.872126+00:00",
+    "last_used_at": "2026-12-14T04:05:23.166999+00:00",
     "last_viewed_at": "2026-11-13T05:49:00.901219+00:00",
     "patch_count": 9,
     "patch_generation": 6,
     "pinned": false,
     "state": "active",
-    "use_count": 212,
+    "use_count": 216,
     "view_count": 32
   },
   "hermes-agent-skill-authoring": {
@@ -856,7 +856,7 @@
     "view_count": 5
   },
   "humanizer": {
-    "archived_at": null,
+    "archived_at": "2026-12-10T18:47:19.734937+00:00",
     "created_at": "2026-06-17T06:21:06.240247+00:00",
     "created_by": null,
     "last_patched_at": "2026-11-04T09:05:05.153525+00:00",
@@ -866,7 +866,7 @@
     "patch_count": 2,
     "patch_generation": 2,
     "pinned": false,
-    "state": "stale",
+    "state": "archived",
     "use_count": 7,
     "view_count": 7
   },
@@ -940,7 +940,7 @@
     "patch_count": 2,
     "patch_generation": 2,
     "pinned": false,
-    "state": "active",
+    "state": "stale",
     "use_count": 2,
     "view_count": 2
   },
@@ -1068,7 +1068,7 @@
     "view_count": 1
   },
   "meeting-action-items": {
-    "archived_at": null,
+    "archived_at": "2026-12-10T18:47:20.064934+00:00",
     "created_at": "2026-10-15T14:54:15.911075+00:00",
     "created_by": null,
     "first_seen_at": "2026-10-15T14:54:15.911075+00:00",
@@ -1079,7 +1079,7 @@
     "patch_count": 0,
     "patch_generation": 0,
     "pinned": false,
-    "state": "stale",
+    "state": "archived",
     "use_count": 1,
     "view_count": 1
   },
@@ -1119,16 +1119,16 @@
     "archived_at": null,
     "created_at": "2026-08-01T07:00:42.513019+00:00",
     "created_by": "agent",
-    "last_patched_at": "2026-12-09T02:35:20.201538+00:00",
-    "last_reused_patch_generation": 93,
-    "last_used_at": "2026-12-09T02:35:08.643114+00:00",
-    "last_viewed_at": "2026-12-09T02:35:08.639939+00:00",
-    "patch_count": 128,
-    "patch_generation": 97,
+    "last_patched_at": "2026-12-14T09:45:46.152073+00:00",
+    "last_reused_patch_generation": 124,
+    "last_used_at": "2026-12-14T09:45:39.462251+00:00",
+    "last_viewed_at": "2026-12-14T09:45:39.441556+00:00",
+    "patch_count": 157,
+    "patch_generation": 126,
     "pinned": false,
     "state": "active",
-    "use_count": 70,
-    "view_count": 70
+    "use_count": 86,
+    "view_count": 86
   },
   "multi-search-engine": {
     "archived_at": null,
@@ -1402,15 +1402,15 @@
     "created_at": "2026-07-29T05:02:47.042306+00:00",
     "created_by": null,
     "last_patched_at": "2026-12-04T15:50:02.817749+00:00",
-    "last_reused_patch_generation": 4,
-    "last_used_at": "2026-12-04T15:05:33.944426+00:00",
-    "last_viewed_at": "2026-12-04T15:05:33.941169+00:00",
+    "last_reused_patch_generation": 6,
+    "last_used_at": "2026-12-14T00:55:28.542472+00:00",
+    "last_viewed_at": "2026-12-14T00:55:28.533451+00:00",
     "patch_count": 8,
     "patch_generation": 6,
     "pinned": false,
     "state": "active",
-    "use_count": 21,
-    "view_count": 21
+    "use_count": 22,
+    "view_count": 22
   },
   "proxy-from-subscription": {
     "archived_at": "2026-07-15T06:56:40.899264+00:00",
